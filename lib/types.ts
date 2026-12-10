@@ -143,6 +143,10 @@ export type PlayerProfile = {
   biggest_pot: BiggestPot | null
   /** Total Squad sessions (played or not) — denominator for attendance. */
   total_squad_sessions: number
+  /** Hand-counter counts across Squad sessions, grouped by hand type. Types never hit are omitted. */
+  hand_counts: HandTypeCount[]
+  /** Hand-counter counts across Squad sessions, grouped by session + hand type, newest session first. */
+  hand_counts_by_session: SessionHandTypeCount[]
 }
 
 export type BuilderFn<T> = (query: PostgrestFilterBuilder<any,any,any,any,any,any,any,any>, value: T) => PostgrestFilterBuilder<any,any,any,any,any,any,any,any>;
@@ -195,4 +199,45 @@ export type Hand = {
   notes: string
   hand_cards: HandCard[]
   players: HandPlayer[]
+}
+
+/**
+ * Hand types for the hand counter (`player_hands.hand`), weakest to
+ * strongest — mirrors the `hand_type` Postgres enum.
+ */
+export type HandType =
+  | "high_card"
+  | "pair"
+  | "two_pair"
+  | "three_of_a_kind"
+  | "straight"
+  | "flush"
+  | "full_house"
+  | "four_of_a_kind"
+  | "straight_flush"
+  | "royal_flush"
+
+/** Hand-type counts for one session, grouped by player + hand type. */
+export type PlayerHandCount = {
+  player_id: number
+  name: string
+  nickname: string | null
+  hand: HandType
+  count: number
+  /** Entry ids in this group, oldest first — the last is what a decrement deletes. */
+  ids: number[]
+}
+
+/** Hand-type counts for one player, grouped by hand type only. */
+export type HandTypeCount = {
+  hand: HandType
+  count: number
+}
+
+/** Hand-type counts for one player, grouped by session + hand type. */
+export type SessionHandTypeCount = {
+  session_id: number
+  date: string // YYYY-MM-DD
+  hand: HandType
+  count: number
 }

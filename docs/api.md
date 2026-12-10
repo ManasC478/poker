@@ -32,6 +32,9 @@ callers (curl, AI agents) are unaffected by CORS either way.
   in dollars.
 - A card is `{ "rank": "A", "suit": "spades" }`. Rank is one of
   `2–10, J, Q, K, A`; suit is one of `spades, hearts, diamonds, clubs`.
+- A hand type (hand counter) is one of `high_card`, `pair`, `two_pair`,
+  `three_of_a_kind`, `straight`, `flush`, `full_house`, `four_of_a_kind`,
+  `straight_flush`, `royal_flush`.
 
 ## Endpoints
 
@@ -77,7 +80,11 @@ Response:
   "best_night": { "session_id": 12, "date": "2026-09-27", "net": 150, "buy_in": 200, "cash_out": 350, "cumulative": 150 },
   "worst_night": { "session_id": 9, "date": "2026-09-05", "net": -80, "buy_in": 100, "cash_out": 20, "cumulative": -20 },
   "biggest_pot": { "amount": 150, "session_id": 12, "date": "2026-09-27", "card1": { "rank": "A", "suit": "spades" }, "card2": { "rank": "A", "suit": "hearts" }, "notes": "" },
-  "total_squad_sessions": 20
+  "total_squad_sessions": 20,
+  "hand_counts": [ { "hand": "flush", "count": 3 }, { "hand": "pair", "count": 12 } ],
+  "hand_counts_by_session": [
+    { "session_id": 12, "date": "2026-09-27", "hand": "flush", "count": 1 }
+  ]
 }
 ```
 `cumulative` is the running net across Squad sessions up to and including that
@@ -89,6 +96,10 @@ even. `best_night` / `worst_night` are the single best / worst Squad nights
 among hands recorded in the app (`null` when no winning hand is recorded —
 unrecorded hands don't count). `total_squad_sessions` counts every Squad
 session, played or not, so `sessions / total_squad_sessions` is attendance.
+`hand_counts` is the player's hand-counter totals across Squad sessions,
+grouped by hand type (types never hit are omitted, strongest first);
+`hand_counts_by_session` is the same counts grouped by session + hand type,
+newest session first. Both are Squad-only, like the rest of the profile.
 Errors: `400 { "error": "Invalid player id" }`;
 `404 { "error": "Player not found" }`.
 
@@ -210,6 +221,73 @@ Response: array of
 Errors: `500 { "error": "Internal server error" }` on failure. (Unknown session
 id returns an empty array, not a 404.)
 
+### Hand counter
+
+The hand counter tracks just the *type* of hand a player got (`pair`,
+`flush`, …) — not the full hand. Entries are added from the session page
+only. There is no update: add an entry, or delete one by id.
+
+### `GET /api/player-hands`
+
+Aggregated hand-counter counts. The grouping follows the filter:
+
+- `?session_id={id}` — that session's counts, grouped by player + hand type.
+- `?player_id={id}` — that player's counts across **all** sessions (Squad
+  or not), grouped by hand type only, strongest first. Types never hit are
+  omitted.
+- `?player_id={id}&group=session` — that player's counts grouped by
+  session + hand type, newest session first.
+
+Responses:
+```json
+// ?session_id=12 — grouped by player + hand type; ids are the entry ids
+// in the group, oldest first (delete the last to decrement).
+[
+  { "player_id": 1, "name": "Manas", "nickname": null, "hand": "flush", "count": 2, "ids": [41, 57] }
+]
+
+// ?player_id=1 — grouped by hand type
+[ { "hand": "flush", "count": 3 }, { "hand": "pair", "count": 12 } ]
+
+// ?player_id=1&group=session — grouped by session + hand type
+[ { "session_id": 12, "date": "2026-09-27", "hand": "flush", "count": 1 } ]
+```
+Errors: `400 { "error": "..." }` when neither `session_id` nor `player_id`
+is given, an id is not a number, or `group` is neither `hand` nor `session`.
+
+### `GET /api/sessions/{id}/player-hands`
+
+One session's hand-counter counts, grouped by player + hand type — the same
+response as `GET /api/player-hands?session_id={id}`.
+
+Errors: `400 { "error": "Invalid session id" }` for a non-numeric id.
+
+### `POST /api/sessions/{id}/player-hands`
+
+Add one hand-counter entry to a session.
+
+Request body (JSON):
+```json
+{ "player_id": 1, "hand": "flush" }
+```
+- `player_id` (required): who got the hand.
+- `hand` (required): a hand type (see Conventions).
+
+Response `201`: `{ "id": 58 }` — the new entry's id (use it to delete).
+
+Errors: `400 { "error": "..." }` for an invalid session id, missing/invalid
+`player_id`, or an unknown hand type; `500 { "error": "<message>" }` with the
+underlying failure reason (e.g. unknown session or player id).
+
+### `DELETE /api/player-hands/{id}`
+
+Delete one hand-counter entry by its id.
+
+Response `204`: no body.
+
+Errors: `400 { "error": "Invalid entry id" }` for a non-numeric id;
+`404 { "error": "Hand entry not found" }` for an unknown id.
+
 ### `GET /api/leaderboard`
 
 All-time standings, sorted by net descending. **Only sessions tagged `Squad`
@@ -248,4 +326,17 @@ curl https://poker-nine-inky.vercel.app/api/players
 curl -X POST https://poker-nine-inky.vercel.app/api/sessions \
   -H "Content-Type: application/json" \
   -d '{"date":"2026-09-27","start_time":"19:00:00","location":"Test game"}'
+
+# Hand-counter counts for session 12, grouped by player + hand type
+curl "https://poker-nine-inky.vercel.app/api/player-hands?session_id=12"
+
+# Player 1's lifetime hand-type counts, and the per-session breakdown
+curl "https://poker-nine-inky.vercel.app/api/player-hands?player_id=1"
+curl "https://poker-nine-inky.vercel.app/api/player-hands?player_id=1&group=session"
+
+# Log a flush for player 1 in session 12, then delete entry 58
+curl -X POST https://poker-nine-inky.vercel.app/api/sessions/12/player-hands \
+  -H "Content-Type: application/json" \
+  -d '{"player_id":1,"hand":"flush"}'
+curl -X DELETE https://poker-nine-inky.vercel.app/api/player-hands/58
 ```

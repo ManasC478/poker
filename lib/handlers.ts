@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server"
 import type { Board, HandPlayer } from "@/lib/types"
+import { isHandType } from "@/lib/hand-types"
 import { revalidatePath } from "next/cache"
 
 function revalidateSession(sessionId: number) {
@@ -243,5 +244,40 @@ export async function createHand(sessionId: number, board: Board, players: HandP
   if (handPlayersError) return { error: handPlayersError.message }
 
   revalidateSession(sessionId)
+  return { ok: true }
+}
+
+export async function addPlayerHand(sessionId: number, playerId: number, hand: string) {
+  const supabase = await createClient()
+  if (!isHandType(hand)) return { error: `Invalid hand type: ${hand}` }
+
+  const { data, error } = await supabase
+    .from("player_hands")
+    .insert({ session_id: sessionId, player_id: playerId, hand })
+    .select("id")
+    .single()
+
+  if (error) return { error: error.message }
+  revalidateSession(sessionId)
+  revalidatePath(`/players/${playerId}`)
+  return { id: data.id }
+}
+
+export async function deletePlayerHand(entryId: number) {
+  const supabase = await createClient()
+
+  const { data: entry } = await supabase
+    .from("player_hands")
+    .select("session_id, player_id")
+    .eq("id", entryId)
+    .single()
+
+  if (!entry) return { error: "Hand entry not found" }
+
+  const { error } = await supabase.from("player_hands").delete().eq("id", entryId)
+  if (error) return { error: error.message }
+
+  revalidateSession(entry.session_id)
+  revalidatePath(`/players/${entry.player_id}`)
   return { ok: true }
 }

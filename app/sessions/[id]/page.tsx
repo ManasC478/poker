@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation"
-import { getHands, getMomentTypes, getPlayers, getSessionDetail } from "@/lib/data"
+import { getHands, getMomentTypes, getPlayers, getSessionDetail, getSessionHandCounts } from "@/lib/data"
 import Page from "@/components/page"
 import Session from "@/components/session"
 
@@ -10,17 +10,18 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
   const sessionId = Number.parseInt(id, 10)
   if (Number.isNaN(sessionId)) notFound()
 
-  const [session, players, momentTypes, hands] = await Promise.all([
+  const [session, players, momentTypes, hands, handCounts] = await Promise.all([
     getSessionDetail(sessionId),
     getPlayers(),
     getMomentTypes(),
-    getHands(sessionId)
+    getHands(sessionId),
+    getSessionHandCounts(sessionId)
   ])
   if (!session) notFound()
 
   return (
     <Page>
-      <Session session={session} players={players} momentTypes={momentTypes} hands={hands} />
+      <Session session={session} players={players} momentTypes={momentTypes} hands={hands} handCounts={handCounts} />
     </Page>
   )
 }

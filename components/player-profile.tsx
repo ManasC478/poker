@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react"
 import Link from "next/link"
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react"
-import type { PlayerProfile, ProfitPoint } from "@/lib/types"
+import type { HandType, PlayerProfile, ProfitPoint } from "@/lib/types"
+import { HAND_TYPES, HAND_TYPE_LABELS, handStrength } from "@/lib/hand-types"
 import { SUIT_SYMBOLS } from "./card"
 import { bioForPlayer } from "@/lib/player-bios"
 import { formatMoney, formatSigned, parseDateKey } from "@/lib/format"
@@ -116,6 +117,8 @@ export function PlayerProfileView({ profile }: { profile: PlayerProfile }) {
       <ProfitGraph points={profitHistory} playerName={player.name} />
 
       <Highlights profile={profile} />
+
+      <HandsSection profile={profile} />
     </div>
   )
 }
@@ -196,6 +199,97 @@ function Highlights({ profile }: { profile: PlayerProfile }) {
           </p>
         </div>
       </div>
+    </section>
+  )
+}
+
+/**
+ * Hand-counter totals: how often the player has hit each hand type in
+ * Squad sessions, plus the per-session breakdown underneath. Hands are
+ * logged from the session page; this section is read-only.
+ */
+function HandsSection({ profile }: { profile: PlayerProfile }) {
+  const { hand_counts, hand_counts_by_session } = profile
+  const countByType = new Map(hand_counts.map((c) => [c.hand, c.count]))
+  const total = hand_counts.reduce((sum, c) => sum + c.count, 0)
+
+  const sessions = useMemo(() => {
+    const bySession = new Map<number, { session_id: number; date: string; counts: { hand: HandType; count: number }[] }>()
+    for (const row of hand_counts_by_session) {
+      const entry = bySession.get(row.session_id) ?? { session_id: row.session_id, date: row.date, counts: [] }
+      entry.counts.push({ hand: row.hand, count: row.count })
+      bySession.set(row.session_id, entry)
+    }
+    return [...bySession.values()]
+  }, [hand_counts_by_session])
+
+  return (
+    <section className="mt-6 rounded-2xl border border-border bg-card p-5 sm:p-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <h2 className="text-lg font-semibold text-card-foreground">Hands</h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            Hand types tracked in Squad sessions, logged from the session page.
+          </p>
+        </div>
+        {total > 0 && (
+          <p className="text-xl font-bold tabular-nums text-foreground">
+            {total} <span className="text-sm font-medium text-muted-foreground">tracked</span>
+          </p>
+        )}
+      </div>
+
+      {total === 0 ? (
+        <p className="mt-4 text-sm text-muted-foreground">
+          No hands tracked yet — log them from a session page&apos;s Hands tab.
+        </p>
+      ) : (
+        <>
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+            {[...HAND_TYPES].reverse().map((hand) => {
+              const count = countByType.get(hand) ?? 0
+              return (
+                <div key={hand} className="rounded-xl border border-border bg-background p-3">
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    {HAND_TYPE_LABELS[hand]}
+                  </p>
+                  <p
+                    className="mt-1 text-2xl font-bold tabular-nums"
+                    style={{ color: count > 0 ? "var(--foreground)" : "var(--muted-foreground)" }}
+                  >
+                    {count}
+                  </p>
+                </div>
+              )
+            })}
+          </div>
+
+          <ul className="mt-5 divide-y divide-border">
+            {sessions.map((s) => (
+              <li key={s.session_id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2.5 first:pt-0 last:pb-0">
+                <Link
+                  href={`/sessions/${s.session_id}`}
+                  className="text-sm font-medium text-foreground hover:text-blue-600"
+                >
+                  {shortDate(s.date)}
+                </Link>
+                <span className="flex flex-wrap gap-1.5">
+                  {[...s.counts]
+                    .sort((a, b) => handStrength(b.hand) - handStrength(a.hand))
+                    .map(({ hand, count }) => (
+                      <span
+                        key={hand}
+                        className="rounded-full border border-border bg-background px-2.5 py-0.5 text-xs text-foreground"
+                      >
+                        {HAND_TYPE_LABELS[hand]} <span className="font-semibold tabular-nums">×{count}</span>
+                      </span>
+                    ))}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </section>
   )
 }

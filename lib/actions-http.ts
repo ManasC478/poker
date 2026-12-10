@@ -217,3 +217,33 @@ export async function putSessionCashOut(id: number, playerId: number, cashOut: n
     throw new Error(data.error)
   }
 }
+
+export async function postPlayerHand(sessionId: number, playerId: number, hand: string) {
+  const res = await fetch(`/api/sessions/${sessionId}/player-hands`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ player_id: playerId, hand })
+  })
+
+  const data = await res.json()
+  if (!res.ok) {
+    throw new Error(data.error)
+  }
+  return data as { id: number }
+}
+
+export async function deletePlayerHand(entryId: number) {
+  const res = await fetch(`/api/player-hands/${entryId}`, {
+    method: 'DELETE',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+  })
+
+  if (!res.ok) {
+    const data = await res.json()
+    throw new Error(data.error)
+  }
+}
