@@ -1,9 +1,9 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { Fragment, useMemo, useState } from "react"
 import Link from "next/link"
-import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react"
-import type { HandType, PlayerProfile, ProfitPoint } from "@/lib/types"
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
+import type { PlayerProfile, ProfitPoint, SessionHandTypeCount } from "@/lib/types"
 import { HAND_TYPES, HAND_TYPE_LABELS, handStrength } from "@/lib/hand-types"
 import { SUIT_SYMBOLS } from "./card"
 import { bioForPlayer } from "@/lib/player-bios"
@@ -114,7 +114,7 @@ export function PlayerProfileView({ profile }: { profile: PlayerProfile }) {
         </section>
       </div>
 
-      <ProfitGraph points={profitHistory} playerName={player.name} />
+      <ProfitGraph points={profitHistory} playerName={player.name} handCountsBySession={profile.hand_counts_by_session} />
 
       <Highlights profile={profile} />
 
@@ -205,23 +205,14 @@ function Highlights({ profile }: { profile: PlayerProfile }) {
 
 /**
  * Hand-counter totals: how often the player has hit each hand type in
- * Squad sessions, plus the per-session breakdown underneath. Hands are
- * logged from the session page; this section is read-only.
+ * Squad sessions. Hands are logged from the session page; this section
+ * is read-only. Per-session counts live in the session table above —
+ * expand a row to see that night's hands.
  */
 function HandsSection({ profile }: { profile: PlayerProfile }) {
-  const { hand_counts, hand_counts_by_session } = profile
+  const { hand_counts } = profile
   const countByType = new Map(hand_counts.map((c) => [c.hand, c.count]))
   const total = hand_counts.reduce((sum, c) => sum + c.count, 0)
-
-  const sessions = useMemo(() => {
-    const bySession = new Map<number, { session_id: number; date: string; counts: { hand: HandType; count: number }[] }>()
-    for (const row of hand_counts_by_session) {
-      const entry = bySession.get(row.session_id) ?? { session_id: row.session_id, date: row.date, counts: [] }
-      entry.counts.push({ hand: row.hand, count: row.count })
-      bySession.set(row.session_id, entry)
-    }
-    return [...bySession.values()]
-  }, [hand_counts_by_session])
 
   return (
     <section className="mt-6 rounded-2xl border border-border bg-card p-5 sm:p-6">
@@ -244,51 +235,24 @@ function HandsSection({ profile }: { profile: PlayerProfile }) {
           No hands tracked yet — log them from a session page&apos;s Hands tab.
         </p>
       ) : (
-        <>
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
-            {[...HAND_TYPES].reverse().map((hand) => {
-              const count = countByType.get(hand) ?? 0
-              return (
-                <div key={hand} className="rounded-xl border border-border bg-background p-3">
-                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    {HAND_TYPE_LABELS[hand]}
-                  </p>
-                  <p
-                    className="mt-1 text-2xl font-bold tabular-nums"
-                    style={{ color: count > 0 ? "var(--foreground)" : "var(--muted-foreground)" }}
-                  >
-                    {count}
-                  </p>
-                </div>
-              )
-            })}
-          </div>
-
-          <ul className="mt-5 divide-y divide-border">
-            {sessions.map((s) => (
-              <li key={s.session_id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2.5 first:pt-0 last:pb-0">
-                <Link
-                  href={`/sessions/${s.session_id}`}
-                  className="text-sm font-medium text-foreground hover:text-blue-600"
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+          {[...HAND_TYPES].reverse().map((hand) => {
+            const count = countByType.get(hand) ?? 0
+            return (
+              <div key={hand} className="rounded-xl border border-border bg-background p-3">
+                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  {HAND_TYPE_LABELS[hand]}
+                </p>
+                <p
+                  className="mt-1 text-2xl font-bold tabular-nums"
+                  style={{ color: count > 0 ? "var(--foreground)" : "var(--muted-foreground)" }}
                 >
-                  {shortDate(s.date)}
-                </Link>
-                <span className="flex flex-wrap gap-1.5">
-                  {[...s.counts]
-                    .sort((a, b) => handStrength(b.hand) - handStrength(a.hand))
-                    .map(({ hand, count }) => (
-                      <span
-                        key={hand}
-                        className="rounded-full border border-border bg-background px-2.5 py-0.5 text-xs text-foreground"
-                      >
-                        {HAND_TYPE_LABELS[hand]} <span className="font-semibold tabular-nums">×{count}</span>
-                      </span>
-                    ))}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </>
+                  {count}
+                </p>
+              </div>
+            )
+          })}
+        </div>
       )}
     </section>
   )
@@ -366,8 +330,35 @@ function PhotoCarousel({ playerName, photos }: { playerName: string; photos: str
  * session the player played in, oldest first; hovering a point shows
  * that night's result and the running total.
  */
-function ProfitGraph({ points, playerName }: { points: ProfitPoint[]; playerName: string }) {
+function ProfitGraph({
+  points,
+  playerName,
+  handCountsBySession,
+}: {
+  points: ProfitPoint[]
+  playerName: string
+  handCountsBySession: SessionHandTypeCount[]
+}) {
   const [hover, setHover] = useState<number | null>(null)
+  const [expanded, setExpanded] = useState<Set<number>>(new Set())
+
+  const handsBySession = useMemo(() => {
+    const bySession = new Map<number, SessionHandTypeCount[]>()
+    for (const row of handCountsBySession) {
+      const rows = bySession.get(row.session_id) ?? []
+      rows.push(row)
+      bySession.set(row.session_id, rows)
+    }
+    return bySession
+  }, [handCountsBySession])
+
+  const toggleExpanded = (sessionId: number) =>
+    setExpanded((prev) => {
+      const next = new Set(prev)
+      if (next.has(sessionId)) next.delete(sessionId)
+      else next.add(sessionId)
+      return next
+    })
 
   const chart = useMemo(() => {
     if (points.length === 0) return null
@@ -479,6 +470,7 @@ function ProfitGraph({ points, playerName }: { points: ProfitPoint[]; playerName
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-8" />
                   <TableHead>Session</TableHead>
                   <TableHead>Buy-in</TableHead>
                   <TableHead>Cash-out</TableHead>
@@ -487,30 +479,73 @@ function ProfitGraph({ points, playerName }: { points: ProfitPoint[]; playerName
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {[...points].reverse().map((p) => (
-                  <TableRow key={p.session_id}>
-                    <TableCell>
-                      <Link href={`/sessions/${p.session_id}`} className="font-medium text-foreground hover:text-blue-600">
-                        {shortDate(p.date)}
-                      </Link>
-                    </TableCell>
-                    <TableCell>
-                      {formatMoney(p.buy_in)}
-                    </TableCell>
-                    <TableCell>
-                      {formatMoney(p.cash_out)}
-                    </TableCell>
-                    <TableCell
-                      className="text-right tabular-nums"
-                      style={{ color: p.net > 0 ? "var(--win)" : p.net < 0 ? "var(--loss)" : "var(--muted-foreground)" }}
-                    >
-                      {formatSigned(p.net)}
-                    </TableCell>
-                    <TableCell className="text-right font-medium tabular-nums text-foreground">
-                      {formatSigned(p.cumulative)}
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {[...points].reverse().map((p) => {
+                  const sessionHands = handsBySession.get(p.session_id) ?? []
+                  const isExpanded = expanded.has(p.session_id)
+                  return (
+                    <Fragment key={p.session_id}>
+                      <TableRow>
+                        <TableCell className="pr-0">
+                          {sessionHands.length > 0 && (
+                            <button
+                              type="button"
+                              aria-expanded={isExpanded}
+                              aria-label={`${isExpanded ? "Hide" : "Show"} hands for ${shortDate(p.date)}`}
+                              onClick={() => toggleExpanded(p.session_id)}
+                              className="rounded-full p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                            >
+                              <ChevronDown
+                                className={`size-4 transition-transform ${isExpanded ? "rotate-180" : ""}`}
+                              />
+                            </button>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <Link href={`/sessions/${p.session_id}`} className="font-medium text-foreground hover:text-blue-600">
+                            {shortDate(p.date)}
+                          </Link>
+                        </TableCell>
+                        <TableCell>
+                          {formatMoney(p.buy_in)}
+                        </TableCell>
+                        <TableCell>
+                          {formatMoney(p.cash_out)}
+                        </TableCell>
+                        <TableCell
+                          className="text-right tabular-nums"
+                          style={{ color: p.net > 0 ? "var(--win)" : p.net < 0 ? "var(--loss)" : "var(--muted-foreground)" }}
+                        >
+                          {formatSigned(p.net)}
+                        </TableCell>
+                        <TableCell className="text-right font-medium tabular-nums text-foreground">
+                          {formatSigned(p.cumulative)}
+                        </TableCell>
+                      </TableRow>
+                      {isExpanded && sessionHands.length > 0 && (
+                        <TableRow className="hover:bg-transparent">
+                          <TableCell colSpan={6} className="bg-muted/40 py-2.5 pl-12">
+                            <span className="flex flex-wrap items-center gap-1.5">
+                              <span className="mr-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                                Hands
+                              </span>
+                              {[...sessionHands]
+                                .sort((a, b) => handStrength(b.hand) - handStrength(a.hand))
+                                .map(({ hand, count }) => (
+                                  <span
+                                    key={hand}
+                                    className="rounded-full border border-border bg-background px-2.5 py-0.5 text-xs text-foreground"
+                                  >
+                                    {HAND_TYPE_LABELS[hand]}{" "}
+                                    <span className="font-semibold tabular-nums">×{count}</span>
+                                  </span>
+                                ))}
+                            </span>
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </Fragment>
+                  )
+                })}
               </TableBody>
             </Table>
           </div>
