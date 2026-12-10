@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server"
-import type { Player, PlayerProfile, ProfitPoint, Session, SessionDetail, LeaderboardEntry, MomentType, MomentRow, FilterCondition, Hand, Streak, BiggestPot } from "@/lib/types"
+import type { Player, PlayerProfile, ProfitPoint, Session, SessionDetail, LeaderboardEntry, MomentType, MomentRow, FilterCondition, Hand, Streak, BiggestPot, HandType, PlayerHandCount, HandTypeCount, SessionHandTypeCount } from "@/lib/types"
 import { hasTagQueryFn } from "./db/filter/query"
+import { handStrength } from "@/lib/hand-types"
 
 /**
  * Players, including the `description` bio column when it exists.
@@ -125,6 +126,14 @@ export async function getPlayerProfile(id: number): Promise<PlayerProfile | null
     }
   }
 
+  // Hand-counter counts, Squad sessions only — same rule as the rest of
+  // the profile, so the numbers never disagree with the leaderboard.
+  const squadSessionIds = sessions.map((s) => s.id)
+  const [handCounts, handCountsBySession] = await Promise.all([
+    getPlayerHandTypeCounts(id, squadSessionIds),
+    getPlayerSessionHandCounts(id, squadSessionIds),
+  ])
+
   return {
     player,
     net: running,
@@ -140,6 +149,8 @@ export async function getPlayerProfile(id: number): Promise<PlayerProfile | null
     worst_night: worstNight,
     biggest_pot: biggestPot,
     total_squad_sessions: sessions.length,
+    hand_counts: handCounts,
+    hand_counts_by_session: handCountsBySession,
   }
 }
 
@@ -422,4 +433,133 @@ export async function getHands(sessionId: number): Promise<Hand[]> {
  })
 
  return hands
+}
+
+/**
+ * Hand-counter counts for one session, grouped by player + hand type.
+ * Aggregation happens here rather than in SQL — at home-game scale the
+ * row count is tiny, and grouping in JS also yields the entry ids the
+ * session page needs for its decrement (delete-latest) buttons.
+ */
+export async function getSessionHandCounts(sessionId: number): Promise<PlayerHandCount[]> {
+  const supabase = await createClient()
+
+  const [{ data: rows, error }, { data: players }] = await Promise.all([
+    supabase
+      .from("player_hands")
+      .select("id, player_id, hand")
+      .eq("session_id", sessionId)
+      .order("created_at"),
+    supabase.from("players").select("id, name, nickname"),
+  ])
+  if (error) {
+    console.log("getSessionHandCounts error:", error.message)
+    return []
+  }
+
+  const playerMap = new Map((players ?? []).map((p) => [p.id, p]))
+  const groups = new Map<string, PlayerHandCount>()
+  for (const row of rows ?? []) {
+    const key = `${row.player_id}:${row.hand}`
+    const group = groups.get(key)
+    if (group) {
+      group.count += 1
+      group.ids.push(row.id)
+    } else {
+      const player = playerMap.get(row.player_id)
+      groups.set(key, {
+        player_id: row.player_id,
+        name: player?.name ?? "Unknown",
+        nickname: player?.nickname ?? null,
+        hand: row.hand as HandType,
+        count: 1,
+        ids: [row.id],
+      })
+    }
+  }
+
+  return [...groups.values()].sort(
+    (a, b) => a.name.localeCompare(b.name) || handStrength(b.hand) - handStrength(a.hand)
+  )
+}
+
+/**
+ * Hand-counter counts for one player, grouped by hand type only.
+ * Pass `sessionIds` to restrict to those sessions (the profile page
+ * passes Squad session ids); omit it for every session.
+ */
+export async function getPlayerHandTypeCounts(
+  playerId: number,
+  sessionIds?: number[]
+): Promise<HandTypeCount[]> {
+  const supabase = await createClient()
+
+  let query = supabase.from("player_hands").select("hand").eq("player_id", playerId)
+  if (sessionIds) query = query.in("session_id", sessionIds)
+  const { data: rows, error } = await query
+  if (error) {
+    console.log("getPlayerHandTypeCounts error:", error.message)
+    return []
+  }
+
+  const counts = new Map<HandType, number>()
+  for (const row of rows ?? []) {
+    const hand = row.hand as HandType
+    counts.set(hand, (counts.get(hand) ?? 0) + 1)
+  }
+
+  return [...counts.entries()]
+    .map(([hand, count]) => ({ hand, count }))
+    .sort((a, b) => handStrength(b.hand) - handStrength(a.hand))
+}
+
+/**
+ * Hand-counter counts for one player, grouped by session + hand type,
+ * newest session first. Pass `sessionIds` to restrict to those sessions
+ * (the profile page passes Squad session ids); omit it for every session.
+ */
+export async function getPlayerSessionHandCounts(
+  playerId: number,
+  sessionIds?: number[]
+): Promise<SessionHandTypeCount[]> {
+  const supabase = await createClient()
+
+  let query = supabase.from("player_hands").select("session_id, hand").eq("player_id", playerId)
+  if (sessionIds) query = query.in("session_id", sessionIds)
+  const { data: rows, error } = await query
+  if (error) {
+    console.log("getPlayerSessionHandCounts error:", error.message)
+    return []
+  }
+  if (!rows || rows.length === 0) return []
+
+  const seenSessionIds = [...new Set(rows.map((r) => r.session_id))]
+  const { data: sessionRows } = await supabase
+    .from("sessions")
+    .select("id, date")
+    .in("id", seenSessionIds)
+  const dateBySession = new Map((sessionRows ?? []).map((s) => [s.id, s.date]))
+
+  const groups = new Map<string, SessionHandTypeCount>()
+  for (const row of rows) {
+    const key = `${row.session_id}:${row.hand}`
+    const group = groups.get(key)
+    if (group) {
+      group.count += 1
+    } else {
+      groups.set(key, {
+        session_id: row.session_id,
+        date: dateBySession.get(row.session_id) ?? "",
+        hand: row.hand as HandType,
+        count: 1,
+      })
+    }
+  }
+
+  return [...groups.values()].sort(
+    (a, b) =>
+      b.date.localeCompare(a.date) ||
+      b.session_id - a.session_id ||
+      handStrength(b.hand) - handStrength(a.hand)
+  )
 }

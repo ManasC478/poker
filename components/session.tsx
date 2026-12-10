@@ -1,6 +1,6 @@
 'use client'
 
-import { Hand, MomentType, Player, SessionDetail } from "@/lib/types"
+import { Hand, MomentType, Player, PlayerHandCount, SessionDetail } from "@/lib/types"
 import { ArrowLeft, Lock, X } from "lucide-react"
 import Link from "next/link"
 import { Button } from "./ui/button"
@@ -8,6 +8,7 @@ import { formatLongDate } from "@/lib/format"
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs"
 import SessionHands from "./session-hands"
+import SessionHandCounter from "./session-hand-counter"
 import SessionDetailView from "./session-detail"
 import { useState } from "react"
 
@@ -16,12 +17,14 @@ export default function Session({
   session,
   players,
   momentTypes,
-  hands
+  hands,
+  handCounts
 }: {
   session: SessionDetail
   players: Player[]
   momentTypes: MomentType[]
   hands: Hand[]
+  handCounts: PlayerHandCount[]
 }) {
   const [error, setError] = useState<string | null>(null)
   return (
@@ -69,7 +72,11 @@ export default function Session({
         <TabsContent value="overview">
           <SessionDetailView session={session} players={players} momentTypes={momentTypes} setError={setError} />
         </TabsContent>
-        <TabsContent value="hands"><SessionHands session={session} players={players} setError={setError} hands={hands} />
+        <TabsContent value="hands">
+          <div className="space-y-6">
+            <SessionHandCounter session={session} initialCounts={handCounts} setError={setError} />
+            <SessionHands session={session} players={players} setError={setError} hands={hands} />
+          </div>
         </TabsContent>
       </Tabs>
     </div>
