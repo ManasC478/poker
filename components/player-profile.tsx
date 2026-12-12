@@ -4,7 +4,7 @@ import { Fragment, useMemo, useState } from "react"
 import Link from "next/link"
 import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
 import type { PlayerProfile, ProfitPoint, SessionHandTypeCount } from "@/lib/types"
-import { HAND_TYPES, HAND_TYPE_LABELS, handStrength } from "@/lib/hand-types"
+import { HAND_TYPE_LABELS } from "@/lib/hand-types"
 import { SUIT_SYMBOLS } from "./card"
 import { bioForPlayer } from "@/lib/player-bios"
 import { formatMoney, formatSigned, parseDateKey } from "@/lib/format"
@@ -211,7 +211,6 @@ function Highlights({ profile }: { profile: PlayerProfile }) {
  */
 function HandsSection({ profile }: { profile: PlayerProfile }) {
   const { hand_counts } = profile
-  const countByType = new Map(hand_counts.map((c) => [c.hand, c.count]))
   const total = hand_counts.reduce((sum, c) => sum + c.count, 0)
 
   return (
@@ -236,22 +235,19 @@ function HandsSection({ profile }: { profile: PlayerProfile }) {
         </p>
       ) : (
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
-          {[...HAND_TYPES].reverse().map((hand) => {
-            const count = countByType.get(hand) ?? 0
-            return (
-              <div key={hand} className="rounded-xl border border-border bg-background p-3">
-                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  {HAND_TYPE_LABELS[hand]}
-                </p>
-                <p
-                  className="mt-1 text-2xl font-bold tabular-nums"
-                  style={{ color: count > 0 ? "var(--foreground)" : "var(--muted-foreground)" }}
-                >
-                  {count}
-                </p>
-              </div>
-            )
-          })}
+          {hand_counts.map(({ hand, count }) => (
+            <div key={hand} className="rounded-xl border border-border bg-background p-3">
+              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                {HAND_TYPE_LABELS[hand]}
+              </p>
+              <p
+                className="mt-1 text-2xl font-bold tabular-nums"
+                style={{ color: count > 0 ? "var(--foreground)" : "var(--muted-foreground)" }}
+              >
+                {count}
+              </p>
+            </div>
+          ))}
         </div>
       )}
     </section>
@@ -481,12 +477,13 @@ function ProfitGraph({
               <TableBody>
                 {[...points].reverse().map((p) => {
                   const sessionHands = handsBySession.get(p.session_id) ?? []
+                  const hasHands = sessionHands.some((c) => c.count > 0)
                   const isExpanded = expanded.has(p.session_id)
                   return (
                     <Fragment key={p.session_id}>
                       <TableRow>
                         <TableCell className="pr-0">
-                          {sessionHands.length > 0 && (
+                          {hasHands && (
                             <button
                               type="button"
                               aria-expanded={isExpanded}
@@ -521,15 +518,15 @@ function ProfitGraph({
                           {formatSigned(p.cumulative)}
                         </TableCell>
                       </TableRow>
-                      {isExpanded && sessionHands.length > 0 && (
+                      {isExpanded && hasHands && (
                         <TableRow className="hover:bg-transparent">
                           <TableCell colSpan={6} className="bg-muted/40 py-2.5 pl-12">
                             <span className="flex flex-wrap items-center gap-1.5">
                               <span className="mr-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
                                 Hands
                               </span>
-                              {[...sessionHands]
-                                .sort((a, b) => handStrength(b.hand) - handStrength(a.hand))
+                              {sessionHands
+                                .filter((c) => c.count > 0)
                                 .map(({ hand, count }) => (
                                   <span
                                     key={hand}

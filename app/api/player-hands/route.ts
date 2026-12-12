@@ -6,7 +6,9 @@ import {
 import { NextRequest, NextResponse } from "next/server";
 
 /**
- * Aggregated hand-counter query. The grouping follows the filter:
+ * Aggregated hand-counter query. The grouping follows the filter, and
+ * every response is a complete grid — all hand types always present,
+ * count 0 where no entries exist:
  *
  * - `?session_id={id}` — that session's counts, grouped by player + hand
  *   type (same as `GET /api/sessions/{id}/player-hands`).

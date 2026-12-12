@@ -97,7 +97,7 @@ among hands recorded in the app (`null` when no winning hand is recorded —
 unrecorded hands don't count). `total_squad_sessions` counts every Squad
 session, played or not, so `sessions / total_squad_sessions` is attendance.
 `hand_counts` is the player's hand-counter totals across Squad sessions,
-grouped by hand type (types never hit are omitted, strongest first);
+grouped by hand type (all 10 types, strongest first, count 0 when never hit);
 `hand_counts_by_session` is the same counts grouped by session + hand type,
 newest session first. Both are Squad-only, like the rest of the profile.
 Errors: `400 { "error": "Invalid player id" }`;
@@ -229,14 +229,17 @@ only. There is no update: add an entry, or delete one by id.
 
 ### `GET /api/player-hands`
 
-Aggregated hand-counter counts. The grouping follows the filter:
+Aggregated hand-counter counts. The grouping follows the filter. Every
+response is a complete grid: all hand types are always present, with
+`count: 0` where no entries exist — no gap-filling needed client-side.
 
-- `?session_id={id}` — that session's counts, grouped by player + hand type.
+- `?session_id={id}` — that session's counts, grouped by player + hand type:
+  every player in the session × every hand type.
 - `?player_id={id}&group=hand` — that player's counts across **all**
   sessions (Squad or not), grouped by hand type only, strongest first.
-  Types never hit are omitted.
 - `?player_id={id}&group=session` — that player's counts grouped by
-  session + hand type, newest session first.
+  session + hand type, newest session first: every session the player
+  played × every hand type.
 
 With `player_id`, `group` is required — there is no default grouping.
 

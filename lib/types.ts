@@ -143,7 +143,7 @@ export type PlayerProfile = {
   biggest_pot: BiggestPot | null
   /** Total Squad sessions (played or not) — denominator for attendance. */
   total_squad_sessions: number
-  /** Hand-counter counts across Squad sessions, grouped by hand type. Types never hit are omitted. */
+  /** Hand-counter counts across Squad sessions, grouped by hand type. All 10 types, count 0 when never hit. */
   hand_counts: HandTypeCount[]
   /** Hand-counter counts across Squad sessions, grouped by session + hand type, newest session first. */
   hand_counts_by_session: SessionHandTypeCount[]
