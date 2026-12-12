@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server"
 import type { Player, PlayerProfile, ProfitPoint, Session, SessionDetail, LeaderboardEntry, MomentType, MomentRow, FilterCondition, Hand, Streak, BiggestPot, HandType, PlayerHandCount, HandTypeCount, SessionHandTypeCount } from "@/lib/types"
 import { hasTagQueryFn } from "./db/filter/query"
-import { handStrength } from "@/lib/hand-types"
+import { HAND_TYPES, handStrength } from "@/lib/hand-types"
 
 /**
  * Players, including the `description` bio column when it exists.
@@ -437,6 +437,8 @@ export async function getHands(sessionId: number): Promise<Hand[]> {
 
 /**
  * Hand-counter counts for one session, grouped by player + hand type.
+ * The grid is complete: every player in the session × every hand type,
+ * with count 0 where no entries exist — callers never fill gaps.
  * Aggregation happens here rather than in SQL — at home-game scale the
  * row count is tiny, and grouping in JS also yields the entry ids the
  * session page needs for its decrement (delete-latest) buttons.
@@ -444,12 +446,13 @@ export async function getHands(sessionId: number): Promise<Hand[]> {
 export async function getSessionHandCounts(sessionId: number): Promise<PlayerHandCount[]> {
   const supabase = await createClient()
 
-  const [{ data: rows, error }, { data: players }] = await Promise.all([
+  const [{ data: rows, error }, { data: buyIns }, { data: players }] = await Promise.all([
     supabase
       .from("player_hands")
       .select("id, player_id, hand")
       .eq("session_id", sessionId)
       .order("created_at"),
+    supabase.from("buy_ins").select("player_id").eq("session_id", sessionId),
     supabase.from("players").select("id, name, nickname"),
   ])
   if (error) {
@@ -458,33 +461,45 @@ export async function getSessionHandCounts(sessionId: number): Promise<PlayerHan
   }
 
   const playerMap = new Map((players ?? []).map((p) => [p.id, p]))
-  const groups = new Map<string, PlayerHandCount>()
+  // Everyone in the session: buy-in participants, plus anyone with
+  // entries (in case an entry exists without a buy-in).
+  const playerIds = new Set<number>([
+    ...(buyIns ?? []).map((b) => b.player_id),
+    ...(rows ?? []).map((r) => r.player_id),
+  ])
+
+  const idsByPlayerHand = new Map<string, number[]>()
   for (const row of rows ?? []) {
     const key = `${row.player_id}:${row.hand}`
-    const group = groups.get(key)
-    if (group) {
-      group.count += 1
-      group.ids.push(row.id)
-    } else {
-      const player = playerMap.get(row.player_id)
-      groups.set(key, {
-        player_id: row.player_id,
+    const ids = idsByPlayerHand.get(key) ?? []
+    ids.push(row.id)
+    idsByPlayerHand.set(key, ids)
+  }
+
+  const counts: PlayerHandCount[] = []
+  for (const playerId of playerIds) {
+    const player = playerMap.get(playerId)
+    for (const hand of HAND_TYPES) {
+      const ids = idsByPlayerHand.get(`${playerId}:${hand}`) ?? []
+      counts.push({
+        player_id: playerId,
         name: player?.name ?? "Unknown",
         nickname: player?.nickname ?? null,
-        hand: row.hand as HandType,
-        count: 1,
-        ids: [row.id],
+        hand,
+        count: ids.length,
+        ids,
       })
     }
   }
 
-  return [...groups.values()].sort(
+  return counts.sort(
     (a, b) => a.name.localeCompare(b.name) || handStrength(b.hand) - handStrength(a.hand)
   )
 }
 
 /**
  * Hand-counter counts for one player, grouped by hand type only.
+ * Always all 10 hand types, count 0 where no entries exist.
  * Pass `sessionIds` to restrict to those sessions (the profile page
  * passes Squad session ids); omit it for every session.
  */
@@ -502,7 +517,7 @@ export async function getPlayerHandTypeCounts(
     return []
   }
 
-  const counts = new Map<HandType, number>()
+  const counts = new Map<HandType, number>(HAND_TYPES.map((hand) => [hand, 0]))
   for (const row of rows ?? []) {
     const hand = row.hand as HandType
     counts.set(hand, (counts.get(hand) ?? 0) + 1)
@@ -515,8 +530,10 @@ export async function getPlayerHandTypeCounts(
 
 /**
  * Hand-counter counts for one player, grouped by session + hand type,
- * newest session first. Pass `sessionIds` to restrict to those sessions
- * (the profile page passes Squad session ids); omit it for every session.
+ * newest session first. The grid is complete: every session the player
+ * played × every hand type, count 0 where no entries exist.
+ * Pass `sessionIds` to restrict to those sessions (the profile page
+ * passes Squad session ids); omit it for every session.
  */
 export async function getPlayerSessionHandCounts(
   playerId: number,
@@ -524,39 +541,53 @@ export async function getPlayerSessionHandCounts(
 ): Promise<SessionHandTypeCount[]> {
   const supabase = await createClient()
 
-  let query = supabase.from("player_hands").select("session_id, hand").eq("player_id", playerId)
-  if (sessionIds) query = query.in("session_id", sessionIds)
-  const { data: rows, error } = await query
+  let handsQuery = supabase.from("player_hands").select("session_id, hand").eq("player_id", playerId)
+  if (sessionIds) handsQuery = handsQuery.in("session_id", sessionIds)
+
+  const [{ data: rows, error }, { data: buyIns }] = await Promise.all([
+    handsQuery,
+    supabase.from("buy_ins").select("session_id").eq("player_id", playerId),
+  ])
   if (error) {
     console.log("getPlayerSessionHandCounts error:", error.message)
     return []
   }
-  if (!rows || rows.length === 0) return []
 
-  const seenSessionIds = [...new Set(rows.map((r) => r.session_id))]
+  // Sessions the player played (within sessionIds when given), plus any
+  // session they have entries in.
+  const scope = sessionIds ? new Set(sessionIds) : null
+  const gridSessionIds = new Set<number>()
+  for (const b of buyIns ?? []) {
+    if (!scope || scope.has(b.session_id)) gridSessionIds.add(b.session_id)
+  }
+  for (const row of rows ?? []) gridSessionIds.add(row.session_id)
+  if (gridSessionIds.size === 0) return []
+
   const { data: sessionRows } = await supabase
     .from("sessions")
     .select("id, date")
-    .in("id", seenSessionIds)
+    .in("id", [...gridSessionIds])
   const dateBySession = new Map((sessionRows ?? []).map((s) => [s.id, s.date]))
 
-  const groups = new Map<string, SessionHandTypeCount>()
-  for (const row of rows) {
+  const countByKey = new Map<string, number>()
+  for (const row of rows ?? []) {
     const key = `${row.session_id}:${row.hand}`
-    const group = groups.get(key)
-    if (group) {
-      group.count += 1
-    } else {
-      groups.set(key, {
-        session_id: row.session_id,
-        date: dateBySession.get(row.session_id) ?? "",
-        hand: row.hand as HandType,
-        count: 1,
+    countByKey.set(key, (countByKey.get(key) ?? 0) + 1)
+  }
+
+  const counts: SessionHandTypeCount[] = []
+  for (const sessionId of gridSessionIds) {
+    for (const hand of HAND_TYPES) {
+      counts.push({
+        session_id: sessionId,
+        date: dateBySession.get(sessionId) ?? "",
+        hand,
+        count: countByKey.get(`${sessionId}:${hand}`) ?? 0,
       })
     }
   }
 
-  return [...groups.values()].sort(
+  return counts.sort(
     (a, b) =>
       b.date.localeCompare(a.date) ||
       b.session_id - a.session_id ||
