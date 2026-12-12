@@ -6,6 +6,8 @@ import { Button } from "./ui/button"
 import { HAND_TYPES, HAND_TYPE_LABELS, handStrength } from "@/lib/hand-types"
 import { deletePlayerHand, postPlayerHand } from "@/lib/actions-http"
 import type { HandType, PlayerHandCount, SessionDetail } from "@/lib/types"
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "./ui/accordion"
+import { Table, TableBody, TableCell, TableRow } from "./ui/table"
 
 /**
  * Hand counter for one session: log the type of hand each player got
@@ -34,7 +36,6 @@ export default function SessionHandCounter({
     }
     return initial
   })
-  const [addingFor, setAddingFor] = useState<number | null>(null)
   const tempId = useRef(0)
 
   const participants = useMemo(
@@ -112,81 +113,33 @@ export default function SessionHandCounter({
           No players in this session yet — hands can be logged once someone has bought in.
         </p>
       ) : (
-        <ul className="mt-4 divide-y divide-border">
+        <Accordion multiple className="space-y-2 border-0 grid grid-cols-1 sm:grid-cols-2 gap-2">
           {participants.map((player) => {
-            const counts = idsByPlayer[player.player_id] ?? {}
-            const hitTypes = (Object.keys(counts) as HandType[])
-              .filter((hand) => (counts[hand]?.length ?? 0) > 0)
-              .sort((a, b) => handStrength(b) - handStrength(a))
-            const adding = addingFor === player.player_id
+            const counts = idsByPlayer[player.player_id]
             return (
-              <li key={player.player_id} className="py-3 first:pt-0 last:pb-0">
-                <div className="flex items-start gap-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-foreground">
-                      {player.nickname ?? player.name}
-                    </p>
-                    {hitTypes.length === 0 ? (
-                      <p className="mt-1 text-xs text-muted-foreground">No hands yet</p>
-                    ) : (
-                      <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        {hitTypes.map((hand) => (
-                          <span
-                            key={hand}
-                            className="inline-flex items-center gap-1 rounded-full border border-border bg-background py-0.5 pl-2.5 pr-1 text-xs text-foreground"
-                          >
-                            {HAND_TYPE_LABELS[hand]}
-                            <span className="font-semibold tabular-nums">×{counts[hand]!.length}</span>
-                            <button
-                              type="button"
-                              aria-label={`Remove one ${HAND_TYPE_LABELS[hand]} for ${player.name}`}
-                              onClick={() => handleDecrement(player.player_id, hand)}
-                              className="rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                            >
-                              <Minus className="size-3" />
-                            </button>
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  <Button
-                    type="button"
-                    variant={adding ? "secondary" : "outline"}
-                    size="sm"
-                    aria-expanded={adding}
-                    onClick={() => setAddingFor(adding ? null : player.player_id)}
-                  >
-                    <Plus className="size-4" /> Hand
-                  </Button>
-                </div>
-
-                {adding && (
-                  <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-5">
-                    {HAND_TYPES.map((hand) => (
-                      <Button
-                        key={hand}
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="justify-start"
-                        onClick={() => handleAdd(player.player_id, hand)}
-                      >
-                        {HAND_TYPE_LABELS[hand]}
-                        {(counts[hand]?.length ?? 0) > 0 && (
-                          <span className="ml-auto tabular-nums text-muted-foreground">
-                            ×{counts[hand]!.length}
-                          </span>
-                        )}
-                      </Button>
-                    ))}
-                  </div>
-                )}
-              </li>
+              <AccordionItem key={player.player_id} value={player.player_id}>
+                <AccordionTrigger>{player.name}</AccordionTrigger>
+                <AccordionContent>
+                  <Table>
+                    <TableBody>
+                      {HAND_TYPES.map((hand) => (
+                        <TableRow key={hand}>
+                          <TableCell>{HAND_TYPE_LABELS[hand]} <span className="tabular-nums text-muted-foreground">x{counts[hand]?.length || 0}</span></TableCell>
+                          <TableCell className="space-x-2">
+                            <Button variant="outline" onClick={() => handleDecrement(player.player_id, hand)}><Minus /></Button>
+                            <Button variant="outline" onClick={() => handleAdd(player.player_id, hand)}><Plus /></Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </AccordionContent>
+              </AccordionItem>
             )
           })}
-        </ul>
-      )}
-    </section>
+        </Accordion>
+      )
+      }
+    </section >
   )
 }
