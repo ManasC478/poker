@@ -10,8 +10,8 @@ import { NextRequest, NextResponse } from "next/server";
  *
  * - `?session_id={id}` — that session's counts, grouped by player + hand
  *   type (same as `GET /api/sessions/{id}/player-hands`).
- * - `?player_id={id}` — that player's counts across all sessions,
- *   grouped by hand type only.
+ * - `?player_id={id}&group=hand` — that player's counts across all
+ *   sessions, grouped by hand type only.
  * - `?player_id={id}&group=session` — that player's counts grouped by
  *   session + hand type, newest session first.
  *
@@ -41,10 +41,13 @@ export async function GET(request: NextRequest) {
       if (group === "session") {
         return NextResponse.json(await getPlayerSessionHandCounts(playerId))
       }
-      if (group !== null && group !== "hand") {
-        return NextResponse.json({ error: `Invalid group: ${group}` }, { status: 400 })
+      if (group === "hand") {
+        return NextResponse.json(await getPlayerHandTypeCounts(playerId))
       }
-      return NextResponse.json(await getPlayerHandTypeCounts(playerId))
+      return NextResponse.json(
+        { error: 'Missing or invalid group: expected "hand" or "session"' },
+        { status: 400 }
+      )
     }
 
     return NextResponse.json(
