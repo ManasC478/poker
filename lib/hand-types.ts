@@ -21,11 +21,11 @@ export const HAND_TYPE_LABELS: Record<HandType, string> = {
   high_card: "High card",
   pair: "Pair",
   two_pair: "Two pair",
-  three_of_a_kind: "Three of a kind",
+  three_of_a_kind: "Trips",
   straight: "Straight",
   flush: "Flush",
   full_house: "Full house",
-  four_of_a_kind: "Four of a kind",
+  four_of_a_kind: "Quads",
   straight_flush: "Straight flush",
   royal_flush: "Royal flush",
 }
