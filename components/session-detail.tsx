@@ -23,7 +23,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import type { MomentRow, MomentType, Player, SessionDetail } from "@/lib/types"
+import type { MomentRow, MomentType, Player, PlayerHandCount, SessionDetail } from "@/lib/types"
 import { formatMoney, formatSigned, formatTime } from "@/lib/format"
 import NumberInput from "./number-input"
 import { Badge } from "./ui/badge"
@@ -33,16 +33,19 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "./
 import { Card, CardContent } from "./ui/card"
 import SessionMetaForm from "./session-meta-form"
 import { deleteBuyIn, deleteSession, patchSessionLock, postBuyIn, postMoment, postMomentType, postPlayer, putBuyIn, putSessionCashOut } from "@/lib/actions-http"
+import SessionHandChart from "./session-hand-chart"
 
 export default function SessionDetail({
   session,
   players,
   momentTypes,
+  handCounts,
   setError
 }: {
   session: SessionDetail
   players: Player[]
   momentTypes: MomentType[],
+  handCounts: PlayerHandCount[],
   setError: Dispatch<SetStateAction<string | null>>
 }) {
   const router = useRouter()
@@ -282,11 +285,11 @@ export default function SessionDetail({
   }
 
   return (
-    <div>
+    <div className="space-y-8">
       <SessionMetaForm session={session} setError={setError} pending={pending} startTransition={startTransition} />
 
       {totals.playerResults.length > 0 && (
-        <section className="mb-8 rounded-2xl border border-border bg-card p-5">
+        <section className="rounded-2xl border border-border bg-card p-5">
           <h2 className="flex items-center gap-2 mb-4 text-sm font-semibold text-card-foreground"><User className="size-4" /> Player buy-ins</h2>
           <Accordion multiple className="space-y-2 border-0 grid grid-cols-1 sm:grid-cols-2 gap-2">
             {totals.playerResults.map((p) => (
@@ -322,7 +325,11 @@ export default function SessionDetail({
         </section>
       )}
 
-      <section className="mb-8 rounded-2xl border border-border bg-card p-5">
+      {session.locked && handCounts.some((c) => c.count > 0) && (
+        <SessionHandChart counts={handCounts} />
+      )}
+
+      <section className="rounded-2xl border border-border bg-card p-5">
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-card-foreground">
@@ -455,7 +462,7 @@ export default function SessionDetail({
       </section>
 
       {!session.locked && (
-        <section className="mb-8 rounded-2xl border border-border bg-card p-5">
+        <section className="rounded-2xl border border-border bg-card p-5">
           <h2 className="flex items-center gap-2 mb-4 text-sm font-semibold text-card-foreground"><WalletCards className="size-4 text-amber-200" /> Buy-in</h2>
 
           {session.buy_ins.length === 0 ? (
@@ -605,7 +612,7 @@ export default function SessionDetail({
       )}
 
       {totals.playerResults.length > 0 && (
-        <section className="mb-8 rounded-2xl border border-border bg-card p-5">
+        <section className="rounded-2xl border border-border bg-card p-5">
           <h2 className="flex items-center gap-2 mb-4 text-sm font-semibold text-card-foreground"><DollarSign className="size-4 text-green-500" /> Results</h2>
           <Table>
             <TableHeader>
@@ -671,7 +678,7 @@ export default function SessionDetail({
         </section>
       )}
 
-      <section className="mb-8 rounded-2xl border border-border bg-card p-5">
+      <section className="rounded-2xl border border-border bg-card p-5">
         <h2 className="flex items-center gap-2 mb-4 text-sm font-semibold text-card-foreground"><HandCoins className="size-4 text-yellow-300" /> Settle up</h2>
         <Table>
           <TableHeader>
@@ -693,7 +700,7 @@ export default function SessionDetail({
         </Table>
       </section>
 
-      <div className="mb-8 flex items-center justify-between rounded-lg bg-secondary/50 px-4 py-3 text-sm">
+      <div className="flex items-center justify-between rounded-lg bg-secondary/50 px-4 py-3 text-sm">
         <span className="text-muted-foreground">
           Total pot{" "}
           <span className="font-semibold text-foreground tabular-nums">{formatMoney(totals.totalPot)}</span>
