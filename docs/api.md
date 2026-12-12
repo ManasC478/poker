@@ -232,11 +232,13 @@ only. There is no update: add an entry, or delete one by id.
 Aggregated hand-counter counts. The grouping follows the filter:
 
 - `?session_id={id}` — that session's counts, grouped by player + hand type.
-- `?player_id={id}` — that player's counts across **all** sessions (Squad
-  or not), grouped by hand type only, strongest first. Types never hit are
-  omitted.
+- `?player_id={id}&group=hand` — that player's counts across **all**
+  sessions (Squad or not), grouped by hand type only, strongest first.
+  Types never hit are omitted.
 - `?player_id={id}&group=session` — that player's counts grouped by
   session + hand type, newest session first.
+
+With `player_id`, `group` is required — there is no default grouping.
 
 Responses:
 ```json
@@ -246,14 +248,15 @@ Responses:
   { "player_id": 1, "name": "Manas", "nickname": null, "hand": "flush", "count": 2, "ids": [41, 57] }
 ]
 
-// ?player_id=1 — grouped by hand type
+// ?player_id=1&group=hand — grouped by hand type
 [ { "hand": "flush", "count": 3 }, { "hand": "pair", "count": 12 } ]
 
 // ?player_id=1&group=session — grouped by session + hand type
 [ { "session_id": 12, "date": "2026-09-27", "hand": "flush", "count": 1 } ]
 ```
 Errors: `400 { "error": "..." }` when neither `session_id` nor `player_id`
-is given, an id is not a number, or `group` is neither `hand` nor `session`.
+is given, an id is not a number, or `group` is missing or neither `hand`
+nor `session`.
 
 ### `GET /api/sessions/{id}/player-hands`
 
@@ -331,7 +334,7 @@ curl -X POST https://poker-nine-inky.vercel.app/api/sessions \
 curl "https://poker-nine-inky.vercel.app/api/player-hands?session_id=12"
 
 # Player 1's lifetime hand-type counts, and the per-session breakdown
-curl "https://poker-nine-inky.vercel.app/api/player-hands?player_id=1"
+curl "https://poker-nine-inky.vercel.app/api/player-hands?player_id=1&group=hand"
 curl "https://poker-nine-inky.vercel.app/api/player-hands?player_id=1&group=session"
 
 # Log a flush for player 1 in session 12, then delete entry 58
