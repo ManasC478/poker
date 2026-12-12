@@ -96,11 +96,20 @@ export default function SessionHandChart({ counts }: { counts: PlayerHandCount[]
                     <div
                       key={segment.player_id}
                       title={`${segment.nickname ?? segment.name} · ${HAND_TYPE_LABELS[hand]} ×${segment.count}`}
+                      className="flex items-center justify-center"
                       style={{
                         height: `${(segment.count / total) * 100}%`,
                         backgroundColor: colorForPlayer(segment.player_id),
                       }}
-                    />
+                    >
+                      {/* Segment height as a share of the tallest bar —
+                          below ~9% there isn't room for a legible number. */}
+                      {segment.count / maxTotal >= 0.09 && (
+                        <span className="text-[11px] font-semibold leading-none text-black/65">
+                          {segment.count}
+                        </span>
+                      )}
+                    </div>
                   ))}
                 </div>
               </div>
