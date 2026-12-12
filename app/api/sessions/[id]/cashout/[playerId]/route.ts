@@ -12,7 +12,12 @@ export async function PUT(
     const playerIdNum = Number.parseInt(playerId)
     const body = await req.json()
 
-    if (!body.amount) return NextResponse.json({ error: "Amount is required" }, { status: 400 })
+    // 0 is a valid cash-out (busted player) — only reject a missing,
+    // non-numeric, or negative amount. A falsy check here made it
+    // impossible to ever set a cash-out back to $0.
+    if (typeof body.amount !== "number" || Number.isNaN(body.amount) || body.amount < 0) {
+      return NextResponse.json({ error: "Amount must be a number greater than or equal to 0" }, { status: 400 })
+    }
     const res = await updateCashOut(idNum, playerIdNum, body.amount)
     if (res.error) throw new Error(res.error)
     return new Response(null, { status: 204 })
