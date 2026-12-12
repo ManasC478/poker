@@ -8,7 +8,6 @@ import { formatLongDate } from "@/lib/format"
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs"
 import SessionHands from "./session-hands"
-import SessionHandChart from "./session-hand-chart"
 import SessionHandCounter from "./session-hand-counter"
 import SessionDetailView from "./session-detail"
 import { useState } from "react"
@@ -72,10 +71,7 @@ export default function Session({
         </TabsList>
         <TabsContent value="overview">
           <div className="space-y-6">
-            {session.locked && handCounts.some((c) => c.count > 0) && (
-              <SessionHandChart counts={handCounts} />
-            )}
-            <SessionDetailView session={session} players={players} momentTypes={momentTypes} setError={setError} />
+            <SessionDetailView session={session} players={players} momentTypes={momentTypes} handCounts={handCounts} setError={setError} />
           </div>
         </TabsContent>
         <TabsContent value="hands">
