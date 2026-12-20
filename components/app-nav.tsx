@@ -3,13 +3,14 @@
 import { useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Calendar, Menu, Spade, Trophy, X } from "lucide-react"
+import { Calendar, Gift, Menu, Spade, Trophy, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 const links = [
   { href: "/", label: "Leaderboard", icon: Trophy },
   { href: "/calendar", label: "Calendar", icon: Calendar },
   { href: "/sessions", label: "Sessions", icon: Spade },
+  { href: "/wrapped", label: "Wrapped", icon: Gift },
 ]
 
 export function AppNav() {
