@@ -35,6 +35,26 @@ export async function GET(
     html = html.replace(/<body[^>]*>/, (m) => `${m}\n${closeButton}`)
   }
 
+  // Browsers block audio autoplay, so music can't start on page load. Make
+  // the first tap start the music and stay on the cover slide (restarting
+  // its timer) instead of advancing. Also try autoplay anyway — browsers
+  // with high media engagement may allow it.
+  const tapToStart = `<script>
+(function(){
+  let started=false;
+  try{const p=song.play();if(p)p.then(()=>{started=true}).catch(()=>{})}catch(e){}
+  document.addEventListener('pointerup',function(e){
+    if(started)return;
+    if(e.target.closest('a,button'))return;
+    started=true;
+    e.stopPropagation();
+    startMusic();
+    show(0);
+  },true);
+})();
+</script>`
+  html = html.replace("</body>", `${tapToStart}</body>`)
+
   return new Response(html, {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
