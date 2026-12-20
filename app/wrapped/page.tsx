@@ -1,7 +1,7 @@
 import Page from "@/components/page"
 import { formatSigned } from "@/lib/format"
 import { cn } from "@/lib/utils"
-import { WRAPPED_ENTRIES, WRAPPED_YEAR, wrappedUrl } from "@/lib/wrapped"
+import { WRAPPED_ENTRIES, WRAPPED_YEAR } from "@/lib/wrapped"
 import { Gift, Music } from "lucide-react"
 
 export default function WrappedPage() {
@@ -65,7 +65,7 @@ export default function WrappedPage() {
           return entry.ready ? (
             <a
               key={entry.playerId}
-              href={wrappedUrl(entry)}
+              href={`/wrapped/${entry.playerId}`}
               className="block"
               aria-label={`${entry.name}'s ${WRAPPED_YEAR} Poker Wrapped`}
             >
