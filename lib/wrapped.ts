@@ -2,10 +2,10 @@
  * Poker Wrapped 2026 — per-player year-end recaps hosted on Cloudflare R2.
  *
  * Files live at `player/{player_id}/wrapped/{year}/index.html` (+ `song.mp3`)
- * in the `poker` bucket. The HTML source of truth is in this repo under
- * `wrapped/{year}/player-{player_id}/index.html` — upload it to the matching
- * R2 key after editing. Add an entry here once a player's Wrapped is uploaded;
- * leave `ready: false` for players whose Wrapped is still in the works.
+ * in the `poker` bucket — R2 is the source of truth, nothing is stored in
+ * this repo. `/wrapped/{playerId}` pulls the HTML from R2 at request time.
+ * Add an entry here once a player's Wrapped is uploaded; leave
+ * `ready: false` for players whose Wrapped is still in the works.
  */
 
 const WRAPPED_BASE_URL =
@@ -130,4 +130,8 @@ export const WRAPPED_ENTRIES: WrappedEntry[] = [
 
 export function wrappedUrl(entry: WrappedEntry): string {
   return `${WRAPPED_BASE_URL}/player/${entry.playerId}/wrapped/${WRAPPED_YEAR}/index.html`
+}
+
+export function wrappedSongUrl(entry: WrappedEntry): string {
+  return `${WRAPPED_BASE_URL}/player/${entry.playerId}/wrapped/${WRAPPED_YEAR}/song.mp3`
 }
