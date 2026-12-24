@@ -680,6 +680,13 @@ export default function SessionDetail({
 
       <section className="rounded-2xl border border-border bg-card p-5">
         <h2 className="flex items-center gap-2 mb-4 text-sm font-semibold text-card-foreground"><HandCoins className="size-4 text-yellow-300" /> Settle up</h2>
+        {!totals.balanced && (
+          <p className="mb-3 text-xs text-muted-foreground">
+            Books are off by {formatMoney(Math.abs(totals.totalPot - totals.totalCash))} — absorbed
+            proportionally across the {totals.totalCash > totals.totalPot ? "winners" : "losers"} so
+            nobody&apos;s ranking flips.
+          </p>
+        )}
         <Table>
           <TableHeader>
             <TableRow>
