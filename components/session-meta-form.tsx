@@ -17,7 +17,7 @@ export default function SessionMetaForm({ session, setError, pending, startTrans
   const router = useRouter()
   const [metaDirty, setMetaDirty] = useState(false)
   const [location, setLocation] = useState(session.location ?? "")
-  const [startTime, setStartTime] = useState(session.start_time)
+  const [startTime, setStartTime] = useState(session.start_time ?? "")
   const [notes, setNotes] = useState(session.notes ?? "")
   const [newTag, setNewTag] = useState("")
   const [tags, setTags] = useState(session.tags)
@@ -36,7 +36,7 @@ export default function SessionMetaForm({ session, setError, pending, startTrans
           session.id,
           location.trim() || null,
           notes.trim() || null,
-          startTime.trim()
+          startTime.trim() || null
         )
         await putSessionTag(session.id, Array.from(tagsToAdd))
         await deleteSessionTag(session.id, Array.from(tagsToRemove))
@@ -67,7 +67,7 @@ export default function SessionMetaForm({ session, setError, pending, startTrans
       </label>
       <label className="flex flex-col gap-1.5">
         <span className="flex items-center gap-1.5 text-sm font-medium text-foreground">
-          <Clock className="size-4 text-muted-foreground" /> Start time
+          <Clock className="size-4 text-muted-foreground" /> Start time (optional)
         </span>
         <input
           type="time"

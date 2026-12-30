@@ -13,7 +13,7 @@ export async function createSession(input: {
   date: string
   location: string | null
   notes: string | null
-  start_time: string
+  start_time: string | null
 }) {
   const supabase = await createClient()
   if (!input.date) return { error: "Date is required" }
@@ -34,7 +34,7 @@ export async function updateSessionMeta(input: {
   id: number
   location: string | null
   notes: string | null
-  start_time: string
+  start_time: string | null
 }) {
   const supabase = await createClient()
   const payload: Record<string, any> = {

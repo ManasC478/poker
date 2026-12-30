@@ -149,15 +149,14 @@ Request body (JSON):
 }
 ```
 - `date` (required): `YYYY-MM-DD`.
-- `start_time` (required): `HH:MM:SS` 24-hour time (Postgres `time` column,
+- `start_time` (optional): `HH:MM:SS` 24-hour time (Postgres `time` column,
   e.g. `"19:00:00"`).
 - `location`, `notes` (optional): default to `null` when omitted.
 
 Response `201`: `{ "id": 13 }` — the new session's id. Fetch
 `GET /api/sessions/{id}` for the full record.
 
-Errors: `400 { "error": "Missing date or start_time" }` when a required field
-is absent; `500 { "error": "<message>" }` with the underlying failure reason.
+Errors: `400 { "error": "Missing date" }` when `date` is absent; `500 { "error": "<message>" }` with the underlying failure reason.
 
 ### `GET /api/sessions/{id}`
 

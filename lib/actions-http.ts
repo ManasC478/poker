@@ -12,7 +12,7 @@ export async function postHand(sessionId: number, board: Board, players: HandPla
   return res.json()
 }
 
-export async function postSession(date: string, start_time: string, location: string | null, notes: string | null) {
+export async function postSession(date: string, start_time: string | null, location: string | null, notes: string | null) {
   const res = await fetch(`/api/sessions`, {
     method: 'POST',
     headers: {
@@ -24,7 +24,7 @@ export async function postSession(date: string, start_time: string, location: st
   return res.json()
 }
 
-export async function putSessionMeta(id: number, location: string | null, notes: string | null, start_time: string) {
+export async function putSessionMeta(id: number, location: string | null, notes: string | null, start_time: string | null) {
   const res = await fetch(`/api/sessions/${id}`, {
     method: 'PUT',
     headers: {
