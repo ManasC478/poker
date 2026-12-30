@@ -1,4 +1,10 @@
 import { createClient } from "@/lib/supabase/server"
+import { createPublicClient } from "@/lib/supabase/public"
+import { unstable_cache } from "next/cache"
+import { STANDINGS_TAG } from "@/lib/cache-tags"
+
+/** Either Supabase client flavor; cached reads pass the cookie-free one. */
+type Db = Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createPublicClient>
 import type { Player, PlayerProfile, ProfitPoint, Session, SessionDetail, LeaderboardEntry, MomentType, MomentRow, FilterCondition, Hand, Streak, BiggestPot, HandType, PlayerHandCount, HandTypeCount, SessionHandTypeCount } from "@/lib/types"
 import { hasTagQueryFn } from "./db/filter/query"
 import { sessionYearBuilder } from "./db/filter/builder"
@@ -25,8 +31,8 @@ export async function getPlayers(): Promise<Player[]> {
 }
 
 /** One player by id, with the `description` bio when the column exists. */
-export async function getPlayer(id: number): Promise<Player | null> {
-  const supabase = await createClient()
+export async function getPlayer(id: number, db?: Db): Promise<Player | null> {
+  const supabase = db ?? (await createClient())
   const { data, error } = await supabase
     .from("players")
     .select("id, name, nickname, description")
@@ -46,8 +52,8 @@ export async function getPlayer(id: number): Promise<Player | null> {
  * rule as the leaderboard (`getLeaderboard`): only sessions tagged `Squad`
  * count, so the graph and the leaderboard row always agree.
  */
-export async function getPlayerProfile(id: number): Promise<PlayerProfile | null> {
-  const player = await getPlayer(id)
+async function getPlayerProfileUncached(id: number, db: Db): Promise<PlayerProfile | null> {
+  const player = await getPlayer(id, db)
   if (!player) return null
 
   const tagCondition: FilterCondition<string[], Set<number>> = {
@@ -56,7 +62,7 @@ export async function getPlayerProfile(id: number): Promise<PlayerProfile | null
     value: ['Squad'],
     query: hasTagQueryFn
   }
-  const sessions = await getSessions([tagCondition])
+  const sessions = await getSessions([tagCondition], db)
 
   const played = sessions
     .filter((s) => s.participants.some((p) => p.player_id === id))
@@ -108,21 +114,28 @@ export async function getPlayerProfile(id: number): Promise<PlayerProfile | null
 
   // Biggest recorded pot the player won, across the Squad sessions they played.
   // Only hands recorded in the app count; unrecorded hands are invisible here.
+  // One query: this used to loop getHands() over every played session
+  // sequentially (~80 round trips, ~8s in prod).
   let biggestPot: BiggestPot | null = null
-  for (const s of played) {
-    const hands = await getHands(s.id)
-    for (const h of hands) {
-      for (const hp of h.players) {
-        if (hp.player_id === id && hp.is_winner && (!biggestPot || hp.amount_won > biggestPot.amount)) {
-          biggestPot = {
-            amount: hp.amount_won,
-            session_id: s.id,
-            date: s.date,
-            card1: hp.card1,
-            card2: hp.card2,
-            notes: h.notes,
-          }
-        }
+  if (played.length > 0) {
+    const { data: topHand } = await db
+      .from("hand_players")
+      .select("amount_won, card_1_rank, card_1_suit, card_2_rank, card_2_suit, hands!inner(session_id, notes, sessions!inner(date))")
+      .eq("player_id", id)
+      .eq("is_winner", true)
+      .in("hands.session_id", played.map((s) => s.id))
+      .order("amount_won", { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    if (topHand) {
+      const hand = topHand.hands as any
+      biggestPot = {
+        amount: Number(topHand.amount_won),
+        session_id: hand.session_id,
+        date: hand.sessions.date,
+        card1: { rank: topHand.card_1_rank, suit: topHand.card_1_suit },
+        card2: { rank: topHand.card_2_rank, suit: topHand.card_2_suit },
+        notes: hand.notes,
       }
     }
   }
@@ -131,8 +144,8 @@ export async function getPlayerProfile(id: number): Promise<PlayerProfile | null
   // the profile, so the numbers never disagree with the leaderboard.
   const squadSessionIds = sessions.map((s) => s.id)
   const [handCounts, handCountsBySession] = await Promise.all([
-    getPlayerHandTypeCounts(id, squadSessionIds),
-    getPlayerSessionHandCounts(id, squadSessionIds),
+    getPlayerHandTypeCounts(id, squadSessionIds, db),
+    getPlayerSessionHandCounts(id, squadSessionIds, db),
   ])
 
   return {
@@ -155,6 +168,19 @@ export async function getPlayerProfile(id: number): Promise<PlayerProfile | null
   }
 }
 
+/**
+ * Cached profile (server-side, shared across viewers). Standings only
+ * move when a session locks, so this is invalidated by STANDINGS_TAG on
+ * lock/unlock and rare locked-session edits — not on live-game mutations.
+ */
+export function getPlayerProfile(id: number): Promise<PlayerProfile | null> {
+  return unstable_cache(
+    () => getPlayerProfileUncached(id, createPublicClient()),
+    ["player-profile", String(id)],
+    { tags: [STANDINGS_TAG] }
+  )()
+}
+
 export async function getMomentTypes(): Promise<MomentType[]> {
   const supabase = await createClient()
   const { data, error } = await supabase.from("moment_types").select("id, name, emoji, description, created_at").order("name")
@@ -166,8 +192,8 @@ export async function getMomentTypes(): Promise<MomentType[]> {
 }
 
 
-export async function getSessions(conditions: FilterCondition<any, Set<number>>[] = []): Promise<Session[]> {
-  const supabase = await createClient()
+export async function getSessions(conditions: FilterCondition<any, Set<number>>[] = [], db?: Db): Promise<Session[]> {
+  const supabase = db ?? (await createClient())
 
   let finalList: number[] | null = null;
   if (conditions.length > 0) {
@@ -186,7 +212,7 @@ export async function getSessions(conditions: FilterCondition<any, Set<number>>[
       builderSet = builderRows ? new Set(builderRows.map(r => r.id)) : new Set();
     }
 
-    const queryResultSets = await Promise.all(queryConds.map(c => c.query(c.value)));
+    const queryResultSets = await Promise.all(queryConds.map(c => c.query(c.value, supabase)));
 
     if (builderSet !== null) {
       queryResultSets.push(builderSet);
@@ -341,7 +367,7 @@ export async function getSessionDetail(id: number): Promise<SessionDetail | null
   }
 }
 
-export async function getLeaderboard(year?: number | null): Promise<{ sessions: number, biggestPot: number, entries: LeaderboardEntry[] }> {
+async function getLeaderboardUncached(year: number | null, db: Db): Promise<{ sessions: number, biggestPot: number, entries: LeaderboardEntry[] }> {
   const conditions: FilterCondition<any, Set<number>>[] = [
     {
       field: 'tags',
@@ -359,7 +385,7 @@ export async function getLeaderboard(year?: number | null): Promise<{ sessions: 
     })
   }
 
-  const sessions = await getSessions(conditions)
+  const sessions = await getSessions(conditions, db)
   const byPlayer = new Map<number, LeaderboardEntry>()
 
   for (const s of sessions) {
@@ -386,6 +412,15 @@ export async function getLeaderboard(year?: number | null): Promise<{ sessions: 
     biggestPot: sessions.reduce((max, s) => Math.max(max, s.total_pot), 0),
     entries: [...byPlayer.values()].sort((a, b) => b.net - a.net)
   }
+}
+
+/** Cached leaderboard; same invalidation policy as getPlayerProfile. */
+export function getLeaderboard(year?: number | null) {
+  return unstable_cache(
+    () => getLeaderboardUncached(year ?? null, createPublicClient()),
+    ["leaderboard", String(year ?? "all")],
+    { tags: [STANDINGS_TAG] }
+  )()
 }
 
 export async function getHands(sessionId: number): Promise<Hand[]> {
@@ -515,9 +550,10 @@ export async function getSessionHandCounts(sessionId: number): Promise<PlayerHan
  */
 export async function getPlayerHandTypeCounts(
   playerId: number,
-  sessionIds?: number[]
+  sessionIds?: number[],
+  db?: Db
 ): Promise<HandTypeCount[]> {
-  const supabase = await createClient()
+  const supabase = db ?? (await createClient())
 
   let query = supabase.from("player_hands").select("hand").eq("player_id", playerId)
   if (sessionIds) query = query.in("session_id", sessionIds)
@@ -547,9 +583,10 @@ export async function getPlayerHandTypeCounts(
  */
 export async function getPlayerSessionHandCounts(
   playerId: number,
-  sessionIds?: number[]
+  sessionIds?: number[],
+  db?: Db
 ): Promise<SessionHandTypeCount[]> {
-  const supabase = await createClient()
+  const supabase = db ?? (await createClient())
 
   let handsQuery = supabase.from("player_hands").select("session_id, hand").eq("player_id", playerId)
   if (sessionIds) handsQuery = handsQuery.in("session_id", sessionIds)

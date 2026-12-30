@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server"
+import { invalidateStandings } from "@/lib/handlers"
 import { NextRequest, NextResponse } from "next/server"
 
 export async function PATCH(
@@ -14,6 +15,8 @@ export async function PATCH(
     const supabase = await createClient()
     const { error } = await supabase.from("sessions").update(body).eq("id", idNum)
     if (error) throw new Error(error.message)
+    // Locking/unlocking is what moves the official standings.
+    invalidateStandings()
     return new Response(null, { status: 204 })
   } catch (e) {
     console.log(e.message)

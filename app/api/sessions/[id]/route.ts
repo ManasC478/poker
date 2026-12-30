@@ -1,5 +1,5 @@
 import { getSessionDetail } from "@/lib/data";
-import { updateSessionMeta } from "@/lib/handlers";
+import { updateSessionMeta, invalidateStandings } from "@/lib/handlers";
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -54,6 +54,7 @@ export async function DELETE(
     const supabase = await createClient()
     const { error } = await supabase.from("sessions").delete().eq("id", idNum)
     if (error) throw new Error(error.message)
+    invalidateStandings()
     return new Response(null, { status: 204 })
   }
   catch (e) {
