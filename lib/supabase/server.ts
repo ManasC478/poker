@@ -1,22 +1,16 @@
-import { createServerClient } from "@supabase/ssr"
-import { cookies } from "next/headers"
+import { createClient as createSupabaseClient } from "@supabase/supabase-js"
 
+/**
+ * Server Supabase client. Deliberately cookie-free: the app has no
+ * per-user auth, so there is no session to carry, and cookie-free is
+ * what allows cached reads (`unstable_cache` forbids `cookies()`).
+ * If auth is ever added, this needs the @supabase/ssr cookie client
+ * back — and the standings cache in lib/data.ts needs revisiting.
+ */
 export async function createClient() {
-  const cookieStore = await cookies()
-
-  return createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
-    cookieOptions: { secure: process.env.NODE_ENV === "production" },
-    cookies: {
-      getAll() {
-        return cookieStore.getAll()
-      },
-      setAll(cookiesToSet) {
-        try {
-          cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options))
-        } catch {
-          console.error("Failed to set cookies")
-        }
-      },
-    },
-  })
+  return createSupabaseClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+    { auth: { persistSession: false } }
+  )
 }
