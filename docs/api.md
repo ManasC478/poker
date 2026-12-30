@@ -295,8 +295,10 @@ Errors: `400 { "error": "Invalid entry id" }` for a non-numeric id;
 
 ### `GET /api/leaderboard`
 
-All-time standings, sorted by net descending. **Only sessions tagged `Squad`
+Standings sorted by net descending. **Only sessions tagged `Squad`
 count** — this is the crew's official leaderboard, not every session ever played.
+Pass `?year=2026` to restrict to sessions whose `date` falls in that calendar
+year; omit it for all-time.
 
 Response:
 ```json

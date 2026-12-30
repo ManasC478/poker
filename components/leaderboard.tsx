@@ -192,16 +192,25 @@ function VegasChipToggle({
   )
 }
 
+const YEAR_TABS: { label: string; year: number | null }[] = [
+  { label: "All-time", year: null },
+  { label: "2027", year: 2027 },
+  { label: "2026", year: 2026 },
+]
+
 export function Leaderboard({
   entries,
   sessionCount,
   biggestPot,
+  year = null,
 }: {
   entries: LeaderboardEntry[]
   sessionCount: number
   biggestPot: number
+  year?: number | null
 }) {
-  const [vegasMode, setVegasMode] = useState(false)
+  const [vegasToggle, setVegasToggle] = useState(false)
+  const vegasMode = vegasToggle && year === null
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const tbodyRef = useRef<HTMLTableSectionElement>(null)
@@ -233,10 +242,10 @@ export function Leaderboard({
 
   const handleToggle = () => {
     if (!vegasMode) {
-      setVegasMode(true)
+      setVegasToggle(true)
       showToast("The Vegas gods have spoken. 🏛️")
     } else {
-      setVegasMode(false)
+      setVegasToggle(false)
       showToast("Vegas never happened. 🎲")
     }
   }
@@ -247,7 +256,7 @@ export function Leaderboard({
         <div>
           <div className="flex items-center gap-2 text-primary">
             <Trophy className="size-5" />
-            <span className="text-sm font-semibold uppercase tracking-widest">All-time standings</span>
+            <span className="text-sm font-semibold uppercase tracking-widest">{year === null ? "All-time standings" : `${year} standings`}</span>
             {vegasMode && (
               <span className="rounded-full bg-red-600 px-2.5 py-0.5 text-[11px] font-bold tracking-widest text-white uppercase">
                 🎲 Vegas mode
@@ -260,15 +269,34 @@ export function Leaderboard({
           <p className="mt-1 text-sm text-muted-foreground">
             {vegasMode
               ? "Home games + the Vegas trip. The Vegas gods have spoken. 🏛️"
-              : "Lifetime results across every home game session."}
+              : year === null
+                ? "Lifetime results across every home game session."
+                : `Results from ${year} home game sessions.`}
           </p>
         </div>
         <div className="flex flex-col gap-3 sm:items-end">
-          <VegasChipToggle on={vegasMode} onToggle={handleToggle} />
+          {year === null && <VegasChipToggle on={vegasMode} onToggle={handleToggle} />}
           <Link href="/calendar" className={cn(buttonVariants({ size: "lg" }), "gap-2")}>
             <Calendar className="size-4" /> View calendar
           </Link>
         </div>
+      </div>
+
+      <div className="mb-6 flex gap-1 rounded-full border border-border bg-card p-1 w-fit">
+        {YEAR_TABS.map((tab) => (
+          <Link
+            key={tab.label}
+            href={tab.year === null ? "/" : `/?year=${tab.year}`}
+            className={cn(
+              "rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
+              year === tab.year
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {tab.label}
+          </Link>
+        ))}
       </div>
 
       <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -296,7 +324,7 @@ export function Leaderboard({
         <div className="rounded-2xl border border-border bg-card p-12 text-center">
           <Trophy className="mx-auto size-10 text-muted-foreground/50" />
           <p className="mt-4 text-sm text-muted-foreground">
-            No results yet. Log a session to start the leaderboard.
+            {year === null ? "No results yet. Log a session to start the leaderboard." : `No Squad sessions in ${year} yet.`}
           </p>
           <Link href="/calendar" className={cn(buttonVariants(), "mt-4")}>
             Go to calendar

@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server"
 import type { Player, PlayerProfile, ProfitPoint, Session, SessionDetail, LeaderboardEntry, MomentType, MomentRow, FilterCondition, Hand, Streak, BiggestPot, HandType, PlayerHandCount, HandTypeCount, SessionHandTypeCount } from "@/lib/types"
 import { hasTagQueryFn } from "./db/filter/query"
+import { sessionYearBuilder } from "./db/filter/builder"
 import { HAND_TYPES, handStrength } from "@/lib/hand-types"
 
 /**
@@ -340,16 +341,25 @@ export async function getSessionDetail(id: number): Promise<SessionDetail | null
   }
 }
 
-export async function getLeaderboard(): Promise<{ sessions: number, biggestPot: number, entries: LeaderboardEntry[] }> {
-  const tagCondition: FilterCondition<string[], Set<number>> = {
-    field: 'tags',
-    type: 'query',
-    value: ['Squad'],
-    query: hasTagQueryFn
+export async function getLeaderboard(year?: number | null): Promise<{ sessions: number, biggestPot: number, entries: LeaderboardEntry[] }> {
+  const conditions: FilterCondition<any, Set<number>>[] = [
+    {
+      field: 'tags',
+      type: 'query',
+      value: ['Squad'],
+      query: hasTagQueryFn
+    },
+  ]
+  if (year != null) {
+    conditions.push({
+      field: 'date',
+      type: 'builder',
+      value: year,
+      builder: sessionYearBuilder,
+    })
   }
 
-
-  const sessions = await getSessions([tagCondition])
+  const sessions = await getSessions(conditions)
   const byPlayer = new Map<number, LeaderboardEntry>()
 
   for (const s of sessions) {
