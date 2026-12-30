@@ -139,7 +139,7 @@ async function getPlayerProfileUncached(id: number): Promise<PlayerProfile | nul
 /**
  * Cached profile (server-side, shared across viewers). Standings only
  * move when a session locks, so this is invalidated by STANDINGS_TAG on
- * lock/unlock and rare locked-session edits — not on live-game mutations.
+ * lock/unlock, tag changes, and session delete — not on live-game mutations.
  */
 export function getPlayerProfile(id: number): Promise<PlayerProfile | null> {
   return unstable_cache(
