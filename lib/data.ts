@@ -1,10 +1,10 @@
 import { createClient } from "@/lib/supabase/server"
-import { createPublicClient } from "@/lib/supabase/public"
+import { createCacheClient } from "@/lib/supabase/cache"
 import { unstable_cache } from "next/cache"
 import { STANDINGS_TAG } from "@/lib/cache-tags"
 
 /** Either Supabase client flavor; cached reads pass the cookie-free one. */
-type Db = Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createPublicClient>
+type Db = Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createCacheClient>
 import type { Player, PlayerProfile, ProfitPoint, Session, SessionDetail, LeaderboardEntry, MomentType, MomentRow, FilterCondition, Hand, Streak, HandType, PlayerHandCount, HandTypeCount, SessionHandTypeCount } from "@/lib/types"
 import { hasTagQueryFn } from "./db/filter/query"
 import { sessionYearBuilder } from "./db/filter/builder"
@@ -146,7 +146,7 @@ async function getPlayerProfileUncached(id: number, db: Db): Promise<PlayerProfi
  */
 export function getPlayerProfile(id: number): Promise<PlayerProfile | null> {
   return unstable_cache(
-    () => getPlayerProfileUncached(id, createPublicClient()),
+    () => getPlayerProfileUncached(id, createCacheClient()),
     ["player-profile", String(id)],
     { tags: [STANDINGS_TAG] }
   )()
@@ -388,7 +388,7 @@ async function getLeaderboardUncached(year: number | null, db: Db): Promise<{ se
 /** Cached leaderboard; same invalidation policy as getPlayerProfile. */
 export function getLeaderboard(year?: number | null) {
   return unstable_cache(
-    () => getLeaderboardUncached(year ?? null, createPublicClient()),
+    () => getLeaderboardUncached(year ?? null, createCacheClient()),
     ["leaderboard", String(year ?? "all")],
     { tags: [STANDINGS_TAG] }
   )()
