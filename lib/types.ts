@@ -108,15 +108,6 @@ export type Streak = {
 }
 
 /** The biggest pot a player won in a Squad session, from recorded hands. */
-export type BiggestPot = {
-  amount: number
-  session_id: number
-  date: string // YYYY-MM-DD
-  card1: Card
-  card2: Card
-  notes: string
-}
-
 /** Everything the player profile page needs for one player. */
 export type PlayerProfile = {
   player: Player
@@ -139,8 +130,6 @@ export type PlayerProfile = {
   best_night: ProfitPoint | null
   /** Worst single Squad night (smallest net), null when no sessions. */
   worst_night: ProfitPoint | null
-  /** Biggest recorded pot the player won in a Squad session, null when no winning hand is recorded. */
-  biggest_pot: BiggestPot | null
   /** Total Squad sessions (played or not) — denominator for attendance. */
   total_squad_sessions: number
   /** Hand-counter counts across Squad sessions, grouped by hand type. All 10 types, count 0 when never hit. */

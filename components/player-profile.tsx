@@ -5,7 +5,6 @@ import Link from "next/link"
 import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
 import type { PlayerProfile, ProfitPoint, SessionHandTypeCount } from "@/lib/types"
 import { HAND_TYPE_LABELS } from "@/lib/hand-types"
-import { SUIT_SYMBOLS } from "./card"
 import { bioForPlayer } from "@/lib/player-bios"
 import { formatMoney, formatSigned, parseDateKey } from "@/lib/format"
 import {
@@ -124,13 +123,13 @@ export function PlayerProfileView({ profile }: { profile: PlayerProfile }) {
 }
 
 function Highlights({ profile }: { profile: PlayerProfile }) {
-  const { best_night, worst_night, biggest_pot, longest_win_streak } = profile
-  if (!best_night && !worst_night && !biggest_pot && longest_win_streak === 0) return null
+  const { best_night, worst_night, longest_win_streak } = profile
+  if (!best_night && !worst_night && longest_win_streak === 0) return null
 
   return (
     <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
       <h2 className="text-lg font-semibold text-card-foreground">Highlights</h2>
-      <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="mt-4 grid grid-cols-3 gap-4">
         <div>
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Best night</p>
           {best_night ? (
@@ -164,28 +163,6 @@ function Highlights({ profile }: { profile: PlayerProfile }) {
             </>
           ) : (
             <p className="mt-1.5 text-2xl font-bold tabular-nums text-foreground">—</p>
-          )}
-        </div>
-
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Biggest pot</p>
-          {biggest_pot ? (
-            <>
-              <p className="mt-1.5 text-2xl font-bold tabular-nums text-foreground">
-                {formatMoney(biggest_pot.amount)}
-              </p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                <HoleCards card1={biggest_pot.card1} card2={biggest_pot.card2} />{" "}
-                <Link href={`/sessions/${biggest_pot.session_id}`} className="hover:text-blue-600">
-                  {shortDate(biggest_pot.date)}
-                </Link>
-              </p>
-            </>
-          ) : (
-            <>
-              <p className="mt-1.5 text-2xl font-bold tabular-nums text-foreground">—</p>
-              <p className="mt-1 text-sm text-muted-foreground">No winning hand recorded yet</p>
-            </>
           )}
         </div>
 
@@ -251,23 +228,6 @@ function HandsSection({ profile }: { profile: PlayerProfile }) {
         </div>
       )}
     </section>
-  )
-}
-
-function HoleCards({ card1, card2 }: { card1: { rank: string; suit: string }; card2: { rank: string; suit: string } }) {
-  return (
-    <span className="font-medium tabular-nums">
-      {[card1, card2].map((c, i) => (
-        <span
-          key={i}
-          className={c.suit === "hearts" || c.suit === "diamonds" ? "text-red-600" : "text-foreground"}
-        >
-          {i > 0 ? " " : ""}
-          {c.rank}
-          {SUIT_SYMBOLS[c.suit]}
-        </span>
-      ))}
-    </span>
   )
 }
 
