@@ -1,10 +1,7 @@
 import { createClient } from "@/lib/supabase/server"
-import { createCacheClient } from "@/lib/supabase/cache"
 import { unstable_cache } from "next/cache"
 import { STANDINGS_TAG } from "@/lib/cache-tags"
 
-/** Either Supabase client flavor; cached reads pass the cookie-free one. */
-type Db = Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createCacheClient>
 import type { Player, PlayerProfile, ProfitPoint, Session, SessionDetail, LeaderboardEntry, MomentType, MomentRow, FilterCondition, Hand, Streak, HandType, PlayerHandCount, HandTypeCount, SessionHandTypeCount } from "@/lib/types"
 import { hasTagQueryFn } from "./db/filter/query"
 import { sessionYearBuilder } from "./db/filter/builder"
@@ -31,8 +28,8 @@ export async function getPlayers(): Promise<Player[]> {
 }
 
 /** One player by id, with the `description` bio when the column exists. */
-export async function getPlayer(id: number, db?: Db): Promise<Player | null> {
-  const supabase = db ?? (await createClient())
+export async function getPlayer(id: number): Promise<Player | null> {
+  const supabase = await createClient()
   const { data, error } = await supabase
     .from("players")
     .select("id, name, nickname, description")
@@ -52,8 +49,8 @@ export async function getPlayer(id: number, db?: Db): Promise<Player | null> {
  * rule as the leaderboard (`getLeaderboard`): only sessions tagged `Squad`
  * count, so the graph and the leaderboard row always agree.
  */
-async function getPlayerProfileUncached(id: number, db: Db): Promise<PlayerProfile | null> {
-  const player = await getPlayer(id, db)
+async function getPlayerProfileUncached(id: number): Promise<PlayerProfile | null> {
+  const player = await getPlayer(id)
   if (!player) return null
 
   const tagCondition: FilterCondition<string[], Set<number>> = {
@@ -62,7 +59,7 @@ async function getPlayerProfileUncached(id: number, db: Db): Promise<PlayerProfi
     value: ['Squad'],
     query: hasTagQueryFn
   }
-  const sessions = await getSessions([tagCondition], db)
+  const sessions = await getSessions([tagCondition])
 
   const played = sessions
     .filter((s) => s.participants.some((p) => p.player_id === id))
@@ -116,8 +113,8 @@ async function getPlayerProfileUncached(id: number, db: Db): Promise<PlayerProfi
   // the profile, so the numbers never disagree with the leaderboard.
   const squadSessionIds = sessions.map((s) => s.id)
   const [handCounts, handCountsBySession] = await Promise.all([
-    getPlayerHandTypeCounts(id, squadSessionIds, db),
-    getPlayerSessionHandCounts(id, squadSessionIds, db),
+    getPlayerHandTypeCounts(id, squadSessionIds),
+    getPlayerSessionHandCounts(id, squadSessionIds),
   ])
 
   return {
@@ -146,7 +143,7 @@ async function getPlayerProfileUncached(id: number, db: Db): Promise<PlayerProfi
  */
 export function getPlayerProfile(id: number): Promise<PlayerProfile | null> {
   return unstable_cache(
-    () => getPlayerProfileUncached(id, createCacheClient()),
+    () => getPlayerProfileUncached(id),
     ["player-profile", String(id)],
     { tags: [STANDINGS_TAG] }
   )()
@@ -163,8 +160,8 @@ export async function getMomentTypes(): Promise<MomentType[]> {
 }
 
 
-export async function getSessions(conditions: FilterCondition<any, Set<number>>[] = [], db?: Db): Promise<Session[]> {
-  const supabase = db ?? (await createClient())
+export async function getSessions(conditions: FilterCondition<any, Set<number>>[] = []): Promise<Session[]> {
+  const supabase = await createClient()
 
   let finalList: number[] | null = null;
   if (conditions.length > 0) {
@@ -183,7 +180,7 @@ export async function getSessions(conditions: FilterCondition<any, Set<number>>[
       builderSet = builderRows ? new Set(builderRows.map(r => r.id)) : new Set();
     }
 
-    const queryResultSets = await Promise.all(queryConds.map(c => c.query(c.value, supabase)));
+    const queryResultSets = await Promise.all(queryConds.map(c => c.query(c.value)));
 
     if (builderSet !== null) {
       queryResultSets.push(builderSet);
@@ -338,7 +335,7 @@ export async function getSessionDetail(id: number): Promise<SessionDetail | null
   }
 }
 
-async function getLeaderboardUncached(year: number | null, db: Db): Promise<{ sessions: number, biggestPot: number, entries: LeaderboardEntry[] }> {
+async function getLeaderboardUncached(year: number | null): Promise<{ sessions: number, biggestPot: number, entries: LeaderboardEntry[] }> {
   const conditions: FilterCondition<any, Set<number>>[] = [
     {
       field: 'tags',
@@ -356,7 +353,7 @@ async function getLeaderboardUncached(year: number | null, db: Db): Promise<{ se
     })
   }
 
-  const sessions = await getSessions(conditions, db)
+  const sessions = await getSessions(conditions)
   const byPlayer = new Map<number, LeaderboardEntry>()
 
   for (const s of sessions) {
@@ -388,7 +385,7 @@ async function getLeaderboardUncached(year: number | null, db: Db): Promise<{ se
 /** Cached leaderboard; same invalidation policy as getPlayerProfile. */
 export function getLeaderboard(year?: number | null) {
   return unstable_cache(
-    () => getLeaderboardUncached(year ?? null, createCacheClient()),
+    () => getLeaderboardUncached(year ?? null),
     ["leaderboard", String(year ?? "all")],
     { tags: [STANDINGS_TAG] }
   )()
@@ -521,10 +518,9 @@ export async function getSessionHandCounts(sessionId: number): Promise<PlayerHan
  */
 export async function getPlayerHandTypeCounts(
   playerId: number,
-  sessionIds?: number[],
-  db?: Db
+  sessionIds?: number[]
 ): Promise<HandTypeCount[]> {
-  const supabase = db ?? (await createClient())
+  const supabase = await createClient()
 
   let query = supabase.from("player_hands").select("hand").eq("player_id", playerId)
   if (sessionIds) query = query.in("session_id", sessionIds)
@@ -554,10 +550,9 @@ export async function getPlayerHandTypeCounts(
  */
 export async function getPlayerSessionHandCounts(
   playerId: number,
-  sessionIds?: number[],
-  db?: Db
+  sessionIds?: number[]
 ): Promise<SessionHandTypeCount[]> {
-  const supabase = db ?? (await createClient())
+  const supabase = await createClient()
 
   let handsQuery = supabase.from("player_hands").select("session_id, hand").eq("player_id", playerId)
   if (sessionIds) handsQuery = handsQuery.in("session_id", sessionIds)
