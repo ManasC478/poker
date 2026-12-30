@@ -33,7 +33,7 @@ export async function PUT(
         id: idNum,
         location: body.location,
         notes: body.notes,
-        start_time: body.start_time
+        start_time: body.start_time || null
       }
     )
     if (res.error) throw new Error(res.error)

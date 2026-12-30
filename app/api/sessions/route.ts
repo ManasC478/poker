@@ -11,13 +11,13 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => null)
 
-    if (!body?.date || !body?.start_time) {
-      return NextResponse.json({ error: "Missing date or start_time" }, { status: 400 })
+    if (!body?.date) {
+      return NextResponse.json({ error: "Missing date" }, { status: 400 })
     }
 
     const res = await createSession({
       date: body.date,
-      start_time: body.start_time,
+      start_time: body.start_time || null,
       location: body.location ?? null,
       notes: body.notes ?? null,
     })

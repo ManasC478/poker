@@ -19,7 +19,7 @@ export default function SessionCard({ session }: { session: Session }) {
         </CardTitle>
         <CardTitle className="flex items-center gap-1.5 text-sm text-muted-foreground">
           <Clock className="size-3.5 shrink-0" />
-          <span className="truncate">{session.date} at {formatTime(session.start_time)}</span>
+          <span className="truncate">{session.date}{session.start_time ? ` at ${formatTime(session.start_time)}` : ""}</span>
         </CardTitle>
         <CardDescription>
           {session.locked && (

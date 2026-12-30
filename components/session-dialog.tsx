@@ -37,7 +37,7 @@ export function SessionDialog({
     startTransition(async () => {
       const res = await postSession(
         dateKey,
-        startTime.trim(),
+        startTime.trim() || null,
         location.trim() || null,
         notes.trim() || null
       )
@@ -84,13 +84,12 @@ export function SessionDialog({
             />
           </label>
           <label className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium text-foreground">Start time</span>
+            <span className="text-sm font-medium text-foreground">Start time (optional)</span>
             <input
               type="time"
               value={startTime}
               onChange={(e) => setStartTime(e.target.value)}
               className="h-10 rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring"
-              required
             />
           </label>
           <label className="flex flex-col gap-1.5">

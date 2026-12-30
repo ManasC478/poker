@@ -70,7 +70,7 @@ export type MomentRow = {
 export type SessionDetail = {
   id: number
   date: string
-  start_time: string
+  start_time: string | null
   location: string | null
   notes: string | null
   locked: boolean
