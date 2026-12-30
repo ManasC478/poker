@@ -150,7 +150,7 @@ export type PlayerProfile = {
 }
 
 export type BuilderFn<T> = (query: PostgrestFilterBuilder<any,any,any,any,any,any,any,any>, value: T) => PostgrestFilterBuilder<any,any,any,any,any,any,any,any>;
-export type QueryFn<T, R> = (value: T) => Promise<R>;
+export type QueryFn<T, R> = (value: T, db?: any) => Promise<R>;
 
 export type FilterCondition<T, R=any> = {
   field: string;
