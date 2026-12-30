@@ -5,17 +5,15 @@ import { revalidatePath, revalidateTag } from "next/cache"
 import { STANDINGS_TAG } from "@/lib/cache-tags"
 
 /**
- * Standings (leaderboard/profiles) are cached and only invalidated when
- * a session locks/unlocks or an already-locked session is edited.
- * Live-game mutations on unlocked sessions deliberately do not bust it.
+ * Standings (leaderboard/profiles) are cached and invalidated only when
+ * a session locks/unlocks, its tags change, or it is deleted. Live-game
+ * mutations deliberately do not bust it; the client does not edit locked
+ * sessions, so buy-in/cash-out edits never need invalidation. Hand-counter
+ * edits on locked sessions can leave profile hand counts stale until the
+ * next lock — accepted tradeoff.
  */
 export function invalidateStandings() {
   revalidateTag(STANDINGS_TAG, { expire: 0 })
-}
-
-async function invalidateStandingsIfLocked(supabase: Awaited<ReturnType<typeof createClient>>, sessionId: number) {
-  const { data } = await supabase.from("sessions").select("locked").eq("id", sessionId).maybeSingle()
-  if (data?.locked) invalidateStandings()
 }
 
 function revalidateSession(sessionId: number) {
@@ -65,7 +63,6 @@ export async function updateSessionMeta(input: {
 
   if (error) return { error: error.message }
   revalidateSession(input.id)
-  await invalidateStandingsIfLocked(supabase, input.id)
   return { ok: true }
 }
 
@@ -91,7 +88,6 @@ export async function addBuyIn(sessionId: number, playerId: number, amount: numb
   }
 
   revalidateSession(sessionId)
-  await invalidateStandingsIfLocked(supabase, sessionId)
   return { ok: true }
 }
 
@@ -103,7 +99,6 @@ export async function updateBuyIn(buyInId: number, sessionId: number, amount: nu
   if (error) return { error: error.message }
 
   revalidateSession(sessionId)
-  await invalidateStandingsIfLocked(supabase, sessionId)
   return { ok: true }
 }
 
@@ -136,7 +131,6 @@ export async function deleteBuyIn(buyInId: number, sessionId: number) {
   }
 
   revalidateSession(sessionId)
-  await invalidateStandingsIfLocked(supabase, sessionId)
   return { ok: true }
 }
 
@@ -149,7 +143,6 @@ export async function updateCashOut(sessionId: number, playerId: number, cashOut
 
   if (error) return { error: error.message }
   revalidateSession(sessionId)
-  await invalidateStandingsIfLocked(supabase, sessionId)
   return { ok: true }
 }
 
@@ -167,7 +160,6 @@ export async function createPlayer(name: string, nickname: string | null) {
   if (error) return { error: error.message }
   revalidatePath("/")
   revalidatePath("/calendar")
-  invalidateStandings()
   return { player: data }
 }
 
@@ -228,7 +220,7 @@ export async function addTag(tags: string[], sessionId: number) {
   if (error) return { error: error.message }
   revalidatePath("/")
   revalidatePath("/calendar")
-  await invalidateStandingsIfLocked(supabase, sessionId)
+  invalidateStandings()
   return { ok: true }
 }
 
@@ -243,7 +235,7 @@ export async function removeTag(tags: string[], sessionId: number) {
   if (error) return { error: error.message }
   revalidatePath("/")
   revalidatePath("/calendar")
-  await invalidateStandingsIfLocked(supabase, sessionId)
+  invalidateStandings()
   return { ok: true }
 }
 
@@ -267,7 +259,6 @@ export async function createHand(sessionId: number, board: Board, players: HandP
   if (handPlayersError) return { error: handPlayersError.message }
 
   revalidateSession(sessionId)
-  await invalidateStandingsIfLocked(supabase, sessionId)
   return { ok: true }
 }
 
@@ -284,7 +275,6 @@ export async function addPlayerHand(sessionId: number, playerId: number, hand: s
   if (error) return { error: error.message }
   revalidateSession(sessionId)
   revalidatePath(`/players/${playerId}`)
-  await invalidateStandingsIfLocked(supabase, sessionId)
   return { id: data.id }
 }
 
@@ -303,7 +293,6 @@ export async function deletePlayerHand(entryId: number) {
   if (error) return { error: error.message }
 
   revalidateSession(entry.session_id)
-  await invalidateStandingsIfLocked(supabase, entry.session_id)
   revalidatePath(`/players/${entry.player_id}`)
   return { ok: true }
 }
