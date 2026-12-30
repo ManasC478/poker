@@ -5,7 +5,7 @@ import { STANDINGS_TAG } from "@/lib/cache-tags"
 
 /** Either Supabase client flavor; cached reads pass the cookie-free one. */
 type Db = Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createPublicClient>
-import type { Player, PlayerProfile, ProfitPoint, Session, SessionDetail, LeaderboardEntry, MomentType, MomentRow, FilterCondition, Hand, Streak, BiggestPot, HandType, PlayerHandCount, HandTypeCount, SessionHandTypeCount } from "@/lib/types"
+import type { Player, PlayerProfile, ProfitPoint, Session, SessionDetail, LeaderboardEntry, MomentType, MomentRow, FilterCondition, Hand, Streak, HandType, PlayerHandCount, HandTypeCount, SessionHandTypeCount } from "@/lib/types"
 import { hasTagQueryFn } from "./db/filter/query"
 import { sessionYearBuilder } from "./db/filter/builder"
 import { HAND_TYPES, handStrength } from "@/lib/hand-types"
@@ -112,34 +112,6 @@ async function getPlayerProfileUncached(id: number, db: Db): Promise<PlayerProfi
     ? null
     : profitHistory.reduce((a, b) => (b.net < a.net ? b : a))
 
-  // Biggest recorded pot the player won, across the Squad sessions they played.
-  // Only hands recorded in the app count; unrecorded hands are invisible here.
-  // One query: this used to loop getHands() over every played session
-  // sequentially (~80 round trips, ~8s in prod).
-  let biggestPot: BiggestPot | null = null
-  if (played.length > 0) {
-    const { data: topHand } = await db
-      .from("hand_players")
-      .select("amount_won, card_1_rank, card_1_suit, card_2_rank, card_2_suit, hands!inner(session_id, notes, sessions!inner(date))")
-      .eq("player_id", id)
-      .eq("is_winner", true)
-      .in("hands.session_id", played.map((s) => s.id))
-      .order("amount_won", { ascending: false })
-      .limit(1)
-      .maybeSingle()
-    if (topHand) {
-      const hand = topHand.hands as any
-      biggestPot = {
-        amount: Number(topHand.amount_won),
-        session_id: hand.session_id,
-        date: hand.sessions.date,
-        card1: { rank: topHand.card_1_rank, suit: topHand.card_1_suit },
-        card2: { rank: topHand.card_2_rank, suit: topHand.card_2_suit },
-        notes: hand.notes,
-      }
-    }
-  }
-
   // Hand-counter counts, Squad sessions only — same rule as the rest of
   // the profile, so the numbers never disagree with the leaderboard.
   const squadSessionIds = sessions.map((s) => s.id)
@@ -161,7 +133,6 @@ async function getPlayerProfileUncached(id: number, db: Db): Promise<PlayerProfi
     longest_win_streak: longestWinStreak,
     best_night: bestNight,
     worst_night: worstNight,
-    biggest_pot: biggestPot,
     total_squad_sessions: sessions.length,
     hand_counts: handCounts,
     hand_counts_by_session: handCountsBySession,

@@ -78,8 +78,7 @@ Response:
   "win_rate": 61.1, "avg_net": 12.78, "current_streak": { "kind": "W", "count": 3 },
   "longest_win_streak": 4,
   "best_night": { "session_id": 12, "date": "2026-09-27", "net": 150, "buy_in": 200, "cash_out": 350, "cumulative": 150 },
-  "worst_night": { "session_id": 9, "date": "2026-09-05", "net": -80, "buy_in": 100, "cash_out": 20, "cumulative": -20 },
-  "biggest_pot": { "amount": 150, "session_id": 12, "date": "2026-09-27", "card1": { "rank": "A", "suit": "spades" }, "card2": { "rank": "A", "suit": "hearts" }, "notes": "" },
+  "worst_night": { "session_id": 9, "date": "2026-09-05", "net": -80, "buy_in": 100, "cash_out": 20, "cumulative": -20 }, "card2": { "rank": "A", "suit": "hearts" }, "notes": "" },
   "total_squad_sessions": 20,
   "hand_counts": [ { "hand": "flush", "count": 3 }, { "hand": "pair", "count": 12 } ],
   "hand_counts_by_session": [
@@ -92,9 +91,7 @@ session. `win_rate` is the share of played Squad sessions ended in profit
 (0–100); `avg_net` is the average net per played Squad session;
 `current_streak` is `null` when there are no sessions or the last one broke
 even. `best_night` / `worst_night` are the single best / worst Squad nights
-(`null` when no sessions). `biggest_pot` is the biggest pot the player won
-among hands recorded in the app (`null` when no winning hand is recorded —
-unrecorded hands don't count). `total_squad_sessions` counts every Squad
+(`null` when no sessions). `total_squad_sessions` counts every Squad
 session, played or not, so `sessions / total_squad_sessions` is attendance.
 `hand_counts` is the player's hand-counter totals across Squad sessions,
 grouped by hand type (all 10 types, strongest first, count 0 when never hit);
