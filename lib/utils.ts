@@ -11,34 +11,28 @@ function roundToTwo(num: number) {
 }
 
 export function settleUp(balances: { playerId: number, playerName: string, net: number }[]) {
-  // If the books don't balance (cash-outs ≠ buy-ins), absorb the offset
-  // proportionally across the side that's too big instead of dumping it all
-  // on the biggest winner. E.g. winners +$35/+$30 with a $10 offset become
-  // +$29.62/+$25.38 (each gives back their share of total winnings), so the
-  // ranking between winners never flips. Mirror image when cash-outs come
-  // up short: losers each pay proportionally less.
+  // If the books don't balance (cash-outs ≠ buy-ins), split the offset
+  // equally across every player instead of dumping it on one side: each
+  // net moves by offset / player count, so winners give back a share and
+  // losers absorb a share. E.g. a $4.75 overage with 4 players moves
+  // everyone down $1.19; cash-outs coming up short moves everyone up.
+  // (Replaces the earlier proportional-to-winnings absorption, Jan 2027.)
   const offset = Math.round(balances.reduce((s, b) => s + b.net, 0) * 100) / 100;
   let adjusted = balances;
-  if (Math.abs(offset) >= 0.01) {
-    const side = offset > 0
-      ? balances.filter(b => b.net > 0)
-      : balances.filter(b => b.net < 0);
-    const sideTotal = side.reduce((s, b) => s + Math.abs(b.net), 0);
-    if (sideTotal > 0) {
-      const scale = Math.max(0, (sideTotal - Math.abs(offset)) / sideTotal);
-      const scaled = new Map(side.map(b => [b.playerId, roundToTwo(b.net * scale)]));
-      // Rounding to cents can leave a penny or two; settle it on the
-      // largest balance on the adjusted side so the books close exactly.
-      const residual = Math.round((offset - balances.reduce(
-        (s, b) => s + (b.net - (scaled.get(b.playerId) ?? b.net)), 0)) * 100) / 100;
-      if (residual !== 0 && side.length > 0) {
-        const largest = side.reduce((a, b) => Math.abs(b.net) > Math.abs(a.net) ? b : a);
-        scaled.set(largest.playerId, roundToTwo((scaled.get(largest.playerId) ?? largest.net) - residual));
-      }
-      adjusted = balances.map(b => ({ ...b, net: scaled.get(b.playerId) ?? b.net }));
+  if (Math.abs(offset) >= 0.01 && balances.length > 0) {
+    const share = offset / balances.length;
+    const shifted = new Map(balances.map(b => [b.playerId, roundToTwo(b.net - share)]));
+    // Rounding to cents can leave a penny or two; settle it on the
+    // largest balance so the books close exactly.
+    const residual = Math.round(shifted.size
+      ? [...shifted.values()].reduce((s, n) => s + n, 0) * 100
+      : 0) / 100;
+    if (residual !== 0) {
+      const largest = balances.reduce((a, b) => Math.abs(b.net) > Math.abs(a.net) ? b : a);
+      shifted.set(largest.playerId, roundToTwo((shifted.get(largest.playerId) ?? largest.net) - residual));
     }
+    adjusted = balances.map(b => ({ ...b, net: shifted.get(b.playerId) ?? b.net }));
   }
-
   const creditors = adjusted
     .filter(b => b.net > 0)
     .map(b => ({ ...b, remaining: b.net }))
