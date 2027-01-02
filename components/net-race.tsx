@@ -8,7 +8,7 @@ import { formatSigned, parseDateKey } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
 const ROW_H = 34
-const STEP_MS = 650
+const STEP_MS = 867 // ~0.75x the original 650ms pace
 
 function shortDate(key: string): string {
   return parseDateKey(key).toLocaleDateString("en-US", { month: "short", day: "numeric" })
@@ -146,7 +146,7 @@ export function NetRaceChart({ race, year }: { race: NetRace; year: number }) {
                     : { right: `calc(${100 - zeroPct + w}% + 6px)` }
                 }
               >
-                {row.name.split(" ")[0]} {formatSigned(Math.round(row.value))}
+                {row.name.split(" ")[0]}{row.nickname ? ` (${row.nickname})` : ""} {formatSigned(Math.round(row.value))}
               </span>
             </div>
           )
