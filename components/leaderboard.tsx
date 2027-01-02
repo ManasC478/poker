@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react"
 import Link from "next/link"
-import { Calendar, Trophy } from "lucide-react"
+import { Calendar, ChartBar, Trophy } from "lucide-react"
 import { buttonVariants } from "@/components/ui/button"
 import {
   Table,
@@ -276,9 +276,14 @@ export function Leaderboard({
         </div>
         <div className="flex flex-col gap-3 sm:items-end">
           {year === null && <VegasChipToggle on={vegasMode} onToggle={handleToggle} />}
-          <Link href="/calendar" className={cn(buttonVariants({ size: "lg" }), "gap-2")}>
-            <Calendar className="size-4" /> View calendar
-          </Link>
+          <div className="flex gap-2">
+            <Link href={`/race?year=${year ?? 2026}`} className={cn(buttonVariants({ size: "lg", variant: "secondary" }), "gap-2")}>
+              <ChartBar className="size-4" /> Watch the race
+            </Link>
+            <Link href="/calendar" className={cn(buttonVariants({ size: "lg" }), "gap-2")}>
+              <Calendar className="size-4" /> View calendar
+            </Link>
+          </div>
         </div>
       </div>
 

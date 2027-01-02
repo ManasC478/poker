@@ -230,3 +230,17 @@ export type SessionHandTypeCount = {
   hand: HandType
   count: number
 }
+
+/** One frame of the net-over-time bar chart race: cumulative Squad net
+ * per player after the session on `date`. Players who have not played
+ * yet are absent from `nets`. */
+export type NetRaceStep = {
+  date: string
+  session_id: number
+  nets: Record<number, number>
+}
+
+export type NetRace = {
+  players: { player_id: number; name: string; nickname: string | null }[]
+  steps: NetRaceStep[]
+}
