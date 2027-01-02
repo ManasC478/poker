@@ -8,7 +8,7 @@ import { formatSigned, parseDateKey } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
 const ROW_H = 34
-const STEP_MS = 867 // ~0.75x the original 650ms pace
+const STEP_MS = 1000
 
 function shortDate(key: string): string {
   return parseDateKey(key).toLocaleDateString("en-US", { month: "short", day: "numeric" })
