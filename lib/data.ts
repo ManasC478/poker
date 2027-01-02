@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/server"
 import { unstable_cache } from "next/cache"
 import { STANDINGS_TAG } from "@/lib/cache-tags"
 
-import type { Player, PlayerProfile, ProfitPoint, Session, SessionDetail, LeaderboardEntry, MomentType, MomentRow, FilterCondition, Hand, Streak, HandType, PlayerHandCount, HandTypeCount, SessionHandTypeCount } from "@/lib/types"
+import type { Player, PlayerProfile, ProfitPoint, Session, SessionDetail, LeaderboardEntry, NetRace, MomentType, MomentRow, FilterCondition, Hand, Streak, HandType, PlayerHandCount, HandTypeCount, SessionHandTypeCount } from "@/lib/types"
 import { hasTagQueryFn } from "./db/filter/query"
 import { sessionYearBuilder } from "./db/filter/builder"
 import { HAND_TYPES, handStrength } from "@/lib/hand-types"
@@ -387,6 +387,38 @@ export function getLeaderboard(year?: number | null) {
   return unstable_cache(
     () => getLeaderboardUncached(year ?? null),
     ["leaderboard", String(year ?? "all")],
+    { tags: [STANDINGS_TAG] }
+  )()
+}
+
+async function getNetRaceUncached(year: number): Promise<NetRace> {
+  const sessions = await getSessions([
+    { field: 'tags', type: 'query', value: ['Squad'], query: hasTagQueryFn },
+    { field: 'date', type: 'builder', value: year, builder: sessionYearBuilder },
+  ])
+  const ordered = [...sessions].sort(
+    (a, b) => a.date.localeCompare(b.date) || (a.start_time ?? "").localeCompare(b.start_time ?? "") || a.id - b.id
+  )
+  const players = new Map<number, NetRace["players"][number]>()
+  const cumulative = new Map<number, number>()
+  const steps: NetRace["steps"] = []
+  for (const s of ordered) {
+    for (const p of s.participants) {
+      if (!players.has(p.player_id)) {
+        players.set(p.player_id, { player_id: p.player_id, name: p.name, nickname: p.nickname })
+      }
+      cumulative.set(p.player_id, (cumulative.get(p.player_id) ?? 0) + p.net)
+    }
+    steps.push({ date: s.date, session_id: s.id, nets: Object.fromEntries(cumulative) })
+  }
+  return { players: [...players.values()], steps }
+}
+
+/** Cached net race; same invalidation policy as getLeaderboard. */
+export function getNetRace(year: number) {
+  return unstable_cache(
+    () => getNetRaceUncached(year),
+    ["net-race", String(year)],
     { tags: [STANDINGS_TAG] }
   )()
 }
